@@ -42,6 +42,8 @@ async function core(mod) {
 
 // ---------- 断言 ----------
 class AssertionError extends Error {}
+/** case 因环境条件主动弃权（registry 不可达 / 代理空 body / 缓存异常等）→ 计 SKIP 而非假红（与 release.mjs「runs API 看不见不拦发布」同哲学）。 */
+class SkipCase extends Error {}
 function ok(cond, msg) { if (!cond) throw new AssertionError(msg); }
 function eq(actual, expected, msg) {
   if (JSON.stringify(actual) !== JSON.stringify(expected))
@@ -3081,7 +3083,110 @@ const CASES = [
       ok(!zh.includes('新会话前不同步') && !en.includes('new sessions only'), '旧「新会话才同步」警示已退役（双语）');
     },
   },
+  {
+    // retro 2026-12-14 #2：0.3.0-rc.1 事故——DSH 升级后 engines.dsh 拒收自己，没有任何检查变红，
+    // 靠用户发起任务才暴露。本 case 把「人肉发现升级需求」变成「CI 在 DSH 发新版时就红」。
+    id: 'dsh-engines', title: 'engines.dsh 必须接受 npm @deepseek-ai/dsh 的当前 latest（registry 不可达/响应异常 → SKIP 不假红）',
+    async run(_f, { log }) {
+      const pkgPath = path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager', 'package.json');
+      const range = JSON.parse(fs.readFileSync(pkgPath, 'utf8')).engines?.dsh;
+      ok(typeof range === 'string' && range.length > 0, 'engines.dsh 存在且为非空字符串');
+      let tags;
+      try {
+        const res = await fetch('https://registry.npmjs.org/-/package/@deepseek-ai%2Fdsh/dist-tags', { signal: AbortSignal.timeout(15000) });
+        tags = await res.json();
+        if (!tags || typeof tags !== 'object' || typeof tags.latest !== 'string') throw new Error('dist-tags 响应异常');
+      } catch (e) {
+        throw new SkipCase(`npm registry 不可达或响应异常（${e?.message ?? e}）——无法判定目标世代，跳过不假红`);
+      }
+      // 硬断言：latest（Desktop 更新世代）必须被 engines.dsh 接受，否则 plugin_manager 安装/启用拒收
+      // （0.3.0-rc.1 事故形状：启动加载不拦、启用才拦，热重载流程与 npm 升级静默卡死）。
+      ok(semverSatisfies(range, tags.latest), `engines.dsh "${range}" 接受 npm latest ${tags.latest}`);
+      // 软报告：比 latest 更新的 next/alpha = 下一代在途，提示显式处理；不算红（WIP 预发布未必马上进 Desktop）。
+      // 比 latest 旧的 tag（如 alpha 落后于 rc 世代）不是行动信号，不报。
+      for (const tag of ['next', 'alpha']) {
+        if (typeof tags[tag] !== 'string' || tags[tag] === tags.latest) continue;
+        if (cmpSemVer(parseSemVer(tags[tag]), parseSemVer(tags.latest)) <= 0) continue;
+        log(`tag ${tag}=${tags[tag]} ${semverSatisfies(range, tags[tag]) ? '已接受' : '未接受——下一代在途，扩容 range 前先活体核验'}`);
+      }
+    },
+  },
+  {
+    // retro 2026-12-14 #4：改依赖钉版不重生成 lock 没有任何检查会红（本次事故中靠手删 lock 重解析）。
+    // npm ci 安装前强制校验 package.json↔lock 一致，--dry-run 只验不装。
+    id: 'lock-sync', title: 'package-lock 与 package.json 必须同步（npm ci --dry-run；网络/缓存类失败 → SKIP 不假红）',
+    async run() {
+      const dir = path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager');
+      const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+      // shell:true 是 Windows 硬要求：Node ≥20.12（CVE-2024-27987 修复）spawn .cmd/.bat 不带 shell 直接 EINVAL。
+      const r = spawnSync(npm, ['ci', '--dry-run', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: dir, encoding: 'utf8', timeout: 120000, shell: true });
+      if (r.status === 0) return; // exit 0 即同步证明
+      const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+      // ETARGET = package.json 钉了 registry 不存在的版本——无论 lock 是否同步都是坏状态，必须红
+      // （2026-12-14 变异测试实锤：早先版本归 SKIP 分支会放走它）。ENOTFOUND/ECONNREFUSED 等网络类仍走 SKIP。
+      if (/not in sync|EUSAGE|ETARGET/i.test(out)) {
+        throw new AssertionError(`npm ci 未通过（非网络类）——EUSAGE/not in sync：改依赖钉版后必须 npm install --package-lock-only 并把 lock 一并提交（旧树 ERESOLVE 时删 lock 重解析）；ETARGET：package.json 钉的版本在 registry 不存在。原始输出：${out.slice(0, 300)}`);
+      }
+      const why = r.error ? `spawn 失败：${r.error.message}` : r.signal ? `被 ${r.signal} 杀死` : (out.match(/npm error[^\n]*/) ?? ['输出无 npm error 行'])[0];
+      throw new SkipCase(`npm ci 因非同步原因失败（${why}）——网络/缓存环境问题，跳过不假红`);
+    },
+  },
 ];
+
+// ---- dsh-engines case 的受限 semver 判定器（retro 2026-12-14 #2）----
+// 只覆盖本仓实际用的形状：比较器 >= > <= < = ^ ~、空格 AND、|| 并集、预发布元组规则（node-semver 口径）。
+// 连字符 range / x-range 等不支持语法直接抛错变红——提示扩判定器，静默跳过会掏空守护。
+function parseSemVer(v) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-.]+))?(?:\+[0-9A-Za-z-.]+)?$/.exec(String(v).trim());
+  if (!m) throw new Error(`semver 解析失败：${v}（受限判定器只认 x.y.z[-pre][+build]）`);
+  return { M: +m[1], m: +m[2], p: +m[3], pre: m[4] ? m[4].split('.') : null };
+}
+function cmpSemVer(a, b) {
+  for (const k of ['M', 'm', 'p']) if (a[k] !== b[k]) return a[k] < b[k] ? -1 : 1;
+  if (!a.pre && !b.pre) return 0;
+  if (!a.pre) return 1; // 无预发布 > 有预发布
+  if (!b.pre) return -1;
+  for (let i = 0; i < Math.min(a.pre.length, b.pre.length); i++) {
+    const nx = /^\d+$/.test(a.pre[i]), ny = /^\d+$/.test(b.pre[i]);
+    const x = nx ? +a.pre[i] : a.pre[i], y = ny ? +b.pre[i] : b.pre[i];
+    if (x === y) continue;
+    if (nx !== ny) return nx ? -1 : 1; // 数字标识符 < 字母标识符
+    return x < y ? -1 : 1;
+  }
+  return a.pre.length === b.pre.length ? 0 : (a.pre.length < b.pre.length ? -1 : 1);
+}
+function semverSatisfies(range, version) {
+  const v = parseSemVer(version);
+  for (const alt of String(range).split('||')) {
+    const comps = [];
+    for (const tok of alt.trim().split(/\s+/).filter(Boolean)) {
+      if (tok.startsWith('^')) {
+        const b = parseSemVer(tok.slice(1));
+        const upper = b.M > 0 ? { M: b.M + 1, m: 0, p: 0, pre: null }
+          : b.m > 0 ? { M: 0, m: b.m + 1, p: 0, pre: null }
+          : { M: 0, m: 0, p: b.p + 1, pre: null };
+        comps.push(['>=', b], ['<', upper]);
+      } else if (tok.startsWith('~')) {
+        const b = parseSemVer(tok.slice(1));
+        comps.push(['>=', b], ['<', { M: b.M, m: b.m + 1, p: 0, pre: null }]);
+      } else {
+        const m = /^(>=|<=|>|<|=)?(.+)$/.exec(tok);
+        if (!m) throw new Error(`dsh-engines: range 片段无法解析：${tok}`);
+        comps.push([m[1] || '=', parseSemVer(m[2])]);
+      }
+    }
+    if (!comps.length) continue;
+    // node-semver 预发布规则：带预发布的版本，只有当并集内至少一个比较器与其同
+    // (major,minor,patch) 元组且也带预发布时才可能满足——`<0.4.0` 这类无预发布上界
+    // 拒收 0.3.0-rc.1 自身，正是本次事故的语义根源。
+    if (v.pre && !comps.some(([, cv]) => cv.M === v.M && cv.m === v.m && cv.p === v.p && cv.pre)) continue;
+    if (comps.every(([op, cv]) => {
+      const c = cmpSemVer(v, cv);
+      return op === '>=' ? c >= 0 : op === '>' ? c > 0 : op === '<=' ? c <= 0 : op === '<' ? c < 0 : c === 0;
+    })) return true;
+  }
+  return false;
+}
 
 // ---------- 运行器 ----------
 function parseArgs() {
@@ -3118,6 +3223,7 @@ for (const c of CASES) {
     passed++;
     console.log(`PASS ${c.id.padEnd(13)} ${Date.now() - t0}ms  ${c.title}${logs.length ? '  [' + logs.join('; ') + ']' : ''}`);
   } catch (e) {
+    if (e instanceof SkipCase) { skipped++; console.log(`SKIP ${c.id.padEnd(13)} ${e.message}`); continue; }
     failed++;
     console.log(`FAIL ${c.id.padEnd(13)} ${e instanceof AssertionError ? e.message : (e.stack || e.message)}`);
   }
