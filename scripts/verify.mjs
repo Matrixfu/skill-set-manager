@@ -2202,8 +2202,10 @@ const CASES = [
       const { makeEntry, entryKind, removeEntry } = await core('linkx');
       const link = path.join(f.projectA, '.agents', 'skills', 'lib-copy');
       const real = await import('node:fs');
-      const fake = Object.create(real);
-      fake.symlinkSync = () => { const e = new Error('EPERM'); e.code = 'EPERM'; throw e; };
+      // Node 26 起对模块命名空间对象的继承成员赋值在严格模式下直接抛 TypeError
+      // （Object.create(ns) + ns 成员赋值不再可行，2026-12-14 实测 v26.14.0 红）——
+      // 展开成普通可变对象再改：命名空间导出全是可枚举自有属性，展开无损失。
+      const fake = { ...real, symlinkSync: () => { const e = new Error('EPERM'); e.code = 'EPERM'; throw e; } };
       const made = await makeEntry(target, link, { fs: fake });
       eq(made.kind, 'copy', 'EPERM → 复制兜底');
       eq(entryKind(link), 'dir', '副本落地为真实目录（copy/dir 之分记在托管清单，fs 层不猜）');
