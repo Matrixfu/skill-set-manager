@@ -24,7 +24,7 @@ DSH 默认让被扫描目录里的技能对所有项目开放，项目一多就�
 
 | 依赖        | 版本 / 说明                                                                                  |
 | ----------- | -------------------------------------------------------------------------------------------- |
-| DSH desktop | `>= 0.2.0-rc.2 < 0.3.0`（见 `plugin/skill-set-manager/package.json` 的 `engines.dsh`） |
+| DSH desktop | `>= 0.3.0-rc.1 < 0.4.0`（见 `plugin/skill-set-manager/package.json` 的 `engines.dsh`） |
 | Node.js     | `>= 22`                                                                                    |
 | 操作系统    | Windows（项目技能目录用 junction 实现）                                                      |
 

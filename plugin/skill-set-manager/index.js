@@ -5,7 +5,7 @@
 import z from '@deepseek-ai/schemastery';
 import fs from 'node:fs';
 import path from 'node:path';
-import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
+import { TypertRemoteService, remoteMethods } from '@deepseek-ai/dsh-typert-protocol';
 import { parseSkillSetLine, parseToolArgs, TOOL_ACTIONS } from './lib/core/commandLine.js';
 import { buildRoots, projectSkillsDir } from './lib/core/paths.js';
 import { registerLibrary, readManifest, localModified, backfillManifestStats, claimSource } from './lib/core/manifest.js';
@@ -786,12 +786,26 @@ export function apply(ctx, config) {
   // @Remote 的显式等价：网关 source-mode 读取的 prototype marker（形状照抄 dsh-typert-protocol 源码
   // addMarker/remoteMethods；加载器解析器不保证支持装饰符语法——ledger 裁定）。
   // 方法清单 = 文件头 REMOTE_METHODS 单一来源（fetch 兜底通道共用）。
+  // 2026-12-14（DSH 0.3.0-rc.1 升级）：marker 必须是协议包 mark() 的嵌套形状
+  // { method, invocation: { kind } }。旧扁平形状 { kind, exportName } 缺 method 与 invocation，
+  // 网关 srcDescriptor 读 marker.invocation.kind 必抛 → 全部 Remote 调用静默退 fetch 兜底
+  // （0.3.0-rc.1 活体勘察实锤；0.2.1-rc.2 起两代协议 mark() 均为嵌套形状）。
+  // exportName 与 method 同名时按 mark() 惯例省略该字段。
   Object.defineProperty(SkillSetManagerRemote.prototype, '@deepseek-ai/dsh-typert-protocol/remote-methods', {
     configurable: true,
-    value: Object.freeze({ version: 1, methods: Object.freeze(REMOTE_METHODS.map((name) => Object.freeze({ kind: 'direct', exportName: name }))) }),
+    value: Object.freeze({ version: 1, methods: Object.freeze(REMOTE_METHODS.map((name) => Object.freeze({ method: name, invocation: Object.freeze({ kind: 'direct' }) }))) }),
   });
 
   const remote = new SkillSetManagerRemote(ctx);
+
+  // 描述符自检：用协议包自己的 remoteMethods() 校验每个方法的 marker 形状，缺失/不对即启动即抛。
+  // 静默兜底曾把 Remote 面的协议漂移瞒成一个版本周期（2026-12-14 教训）——Remote 面坏必须响亮。
+  const ssmMarkers = new Map(remoteMethods(remote).map((m) => [m.method, m]));
+  for (const name of REMOTE_METHODS) {
+    const marker = ssmMarkers.get(name);
+    if (!marker) throw new Error(`skill-set-manager：Remote 方法 "${name}" 的原型描述符缺失（协议加载异常？）`);
+    if (marker.invocation?.kind !== 'direct') throw new Error(`skill-set-manager：Remote 方法 "${name}" 描述符形状不对（期望 invocation.kind=direct；协议版本漂移？）`);
+  }
 
   // ---- P2：人机入口（§12 P2）：slash 命令与模型工具只是同一批 remote.* 方法的
   // 薄包装（§14「一个操作、两个调用方」）——这里只允许出现解析与文本渲染。 ----

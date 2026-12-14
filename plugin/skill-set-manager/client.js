@@ -402,6 +402,8 @@ window.__ModuleLoader__.load({
           return r;
         }
       }
+      // 兜底必须可观测（GLOSSARY「fetch 兜底通道」）：静默兜底曾把 Remote 面的协议漂移瞒成一个版本周期（2026-12-14 教训）。
+      if (faceErr || !face) console.debug('[skill-set-manager] Remote 面不可用，退同源 fetch 兜底:', method, faceErr ?? '（remote 面未注册）');
       try {
         const res = await fetch('/api/skill-set-manager', {
           method: 'POST', headers: { 'content-type': 'application/json' },
