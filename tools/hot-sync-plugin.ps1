@@ -18,8 +18,8 @@
 #     四个裸依赖（cordis/schemastery/cosmokit/dsh-typert-protocol）在包内嵌套层 junction
 #     到 vendor 快照。
 #   - 同步后必须走 plugin_manager（或 CLI）禁用→启用，client bundle 才会以新 rev 重发；
-#     浏览器侧再硬刷新。首次登录 dsh web 若 401：启动 token 是进程一次性，用
-#     ~/.dsh/.credentials.yaml 的 client-connection/browser-session secret 铸 HMAC cookie。
+#     浏览器侧再硬刷新。首开若 401/登录页：Desktop 按设计隐藏「设置 → 远程连接」入口、
+#     启动令牌无 UI 出口、铸 cookie 配方未实现——直接向用户要自查 AC（细节见 AGENTS.md GUI 验收惯例）。
 #
 # 用法（沙箱外/完整权限 pwsh）：
 #   pwsh -File tools/hot-sync-plugin.ps1            # 同步 + 提取 vendor + 补 junction
