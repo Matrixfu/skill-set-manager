@@ -548,6 +548,7 @@ window.__ModuleLoader__.load({
       const [io, setIo] = React.useState(null); // {mode:'export'|'import', text, copied?}
       const [confirmUnbind, setConfirmUnbind] = React.useState(false);
       const [edit, setEdit] = React.useState(null); // {slug, picked:{name:true}}——编辑成员表单（§5#2）
+      const editCardRef = React.useRef(null); // 抽屉卡 ref：打开时滚入视野（用户报告 2026-12-24：库技能多时抽屉可能开在面板视口外）
       const [q, setQ] = React.useState(''); // P3 搜索框（设计 §6.3）：非空 → 结果列表替换三区
       const [mq, setMq] = React.useState(''); // P3 成员编辑表单过滤（§6.2；勾选态 picked 按名字存，过滤不丢）
       const locked = !!tasks.running || busy; // 长任务在飞时 host 事件循环也被 spawnSync 占住，此处不再另起 RPC
@@ -699,7 +700,7 @@ window.__ModuleLoader__.load({
                 h(PBadge, { kind: 'muted', text: `${(s.skills ?? []).length} ${t('skillsCount')}` }),
                 s.updatedAt ? h('span', { className: 'ssm-p-desc' }, `${t('updatedAt')} ${String(s.updatedAt).slice(0, 10)}`) : null),
               h('span', { className: 'ssm-grow' }, null),
-              h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('editMembers'), 'aria-label': t('editMembers'), onClick: () => setEdit({ slug: s.slug, picked: Object.fromEntries((s.skills ?? []).map((n) => [n, true])), desc: s.description ?? '' }) }, h(Icon, { n: 'users' })),
+              h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('editMembers'), 'aria-label': t('editMembers'), onClick: () => { setEdit({ slug: s.slug, picked: Object.fromEntries((s.skills ?? []).map((n) => [n, true])), desc: s.description ?? '' }); requestAnimationFrame(() => editCardRef.current?.scrollIntoView({ block: 'nearest' })); } }, h(Icon, { n: 'users' })),
               h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('copy'), 'aria-label': t('copy'), onClick: () => run(() => call(ctx, 'copySet', { slug: s.slug })) }, h(Icon, { n: 'copy' })),
               h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('rename'), 'aria-label': t('rename'), onClick: () => { setRenaming(s.slug); setRenameDraft(s.name); setDescDraft(s.description ?? ''); } }, h(Icon, { n: 'pencil' })),
               h('button', { className: 'ssm-p-icon-btn ssm-p-icon-danger', disabled: busy, title: t('del'), 'aria-label': t('del'), onClick: () => setConfirm({ kind: 'del', slug: s.slug }) }, h(Icon, { n: 'trash' }))),
@@ -711,17 +712,18 @@ window.__ModuleLoader__.load({
                   h('button', { disabled: busy || !renameDraft.trim(), onClick: () => run(async () => { const name = renameDraft.trim(); if (name !== s.name) await call(ctx, 'renameSet', { slug: s.slug, name }); if (descDraft !== (s.description ?? '')) await call(ctx, 'saveSet', { set: { slug: s.slug, name, description: descDraft, skills: s.skills ?? [] } }); setRenaming(null); }) }, '✓'),
                   h('button', { disabled: busy, onClick: () => setRenaming(null) }, '×'))
               : null,
-          // 编辑成员抽屉（Task 4，spec §6.5）：chips → 同款 SkillRow；顶部描述输入（§6.6 入口③）；saveSet 写回语义不变
+          // 编辑成员抽屉（Task 4，spec §6.5）：chips → 同款 SkillRow；描述输入（§6.6 入口③）；saveSet 写回语义不变
           // ——该路径仍由 verify case edit-members 固化（摘旧加新、台账无残留、自检绿）。
+          // 动作条置顶（用户报告 2026-12-24）：保存/× 从抽屉底部移到标题行下第一行，改动计数随行——
+          // 库技能多时候选段可长达近百行，底部按钮要拉很久才见得到，新手几乎找不到保存；
+          // 打开时 scrollIntoView 保证抽屉整体入视野（members-grouping case 钉位置锚）。
           edit?.slug === s.slug
-            ? h('div', { className: 'ssm-p-card' },
+            ? h('div', { className: 'ssm-p-card', ref: editCardRef },
                 h('div', { className: 'ssm-p-card-title' }, t('editTitle'), ' ', s.name,
                   h('span', { className: 'ssm-grow' }, null),
                   h(Icon, { n: 'search', s: 12 }),
                   h('input', { className: 'ssm-p-search', placeholder: t('searchPh'), value: mq, disabled: busy, 'aria-label': t('searchPh'), onChange: (e) => setMq(e.target.value) }),
                   mq ? h('button', { className: 'ssm-p-icon-btn', disabled: busy, 'aria-label': t('none'), onClick: () => setMq('') }, h(Icon, { n: 'x', s: 12 })) : null),
-                h('div', { className: 'ssm-p-row' },
-                  h('input', { className: 'ssm-input', placeholder: t('descPh'), value: edit.desc ?? '', disabled: busy, 'aria-label': t('descPh'), onChange: (e) => setEdit({ ...edit, desc: e.target.value }) })),
                 ...(() => { // 成员抽屉三段（设计 2026-11-20 §6.2/§6.3）：上段=打开抽屉时该集的成员（持久态：点击不重排，保存后才换位）；
                   // 中段=候选技能；末段=集名单里残留的常驻名（只读，保存时移出名单）。
                   // 常驻 = 所有集自动包含（§17#3）→ 不进成员候选（用户报告 2026-10-26，与另存为 excludeResident 同口径）；
@@ -758,6 +760,22 @@ window.__ModuleLoader__.load({
                   const dropped = inSet.filter((n) => !edit.picked[n]);
                   const hiddenN = [...added, ...dropped].filter((n) => !listed.some((r) => r.name === n)).length; // 改动行被过滤词藏起来仍会写库（§6.3）
                   return [
+                    // 动作条（置顶，用户报告 2026-12-24）：保存/× 第一行，改动计数贴旁（§6.3 计数随保存决策走；
+                    // 零改动不显示；改动行被当前过滤词藏起来时照样追加提示——它们保存时照样写库）
+                    h('div', { className: 'ssm-row', style: { flexWrap: 'wrap' } },
+                      h('button', { disabled: busy, onClick: () => run(async () => {
+                        await call(ctx, 'saveSet', { set: { slug: s.slug, name: s.name, description: edit.desc ?? '', skills: Object.keys(edit.picked).filter((n) => edit.picked[n] && !(resident.has(n) || foreignRes.has(n))) } }); // 描述随保存一并写回（§6.6 入口③，host 透传）；常驻残留顺手移出（§6.4）
+                        if (st.binding?.setSlug === s.slug) await call(ctx, 'bind', { sessionId, slug: s.slug }); // 立即收敛生效清单，不留「改了但没生效」窗口
+                        setEdit(null);
+                      }) }, t('saveBtn')),
+                      h('button', { disabled: busy, onClick: () => setEdit(null) }, '×'),
+                      added.length || dropped.length
+                        ? h('span', { className: 'ssm-n' },
+                          t('draftDiff').replace('{n}', added.length).replace('{m}', dropped.length),
+                          hiddenN ? t('draftHidden').replace('{k}', hiddenN) : '')
+                        : null),
+                    h('div', { className: 'ssm-p-row' },
+                      h('input', { className: 'ssm-input', placeholder: t('descPh'), value: edit.desc ?? '', disabled: busy, 'aria-label': t('descPh'), onChange: (e) => setEdit({ ...edit, desc: e.target.value }) })),
                     ...SectionedRows([
                       { key: 'on', label: t('memberSecOn'), rows: rowsOf(onRows, 'on') },
                       { key: 'cand', label: t('candidates'), rows: rowsOf(candRows, 'cand') },
@@ -765,21 +783,8 @@ window.__ModuleLoader__.load({
                     ]),
                     strayRows.length ? h('div', { className: 'ssm-hint' }, t('residentSecHint')) : null,
                     h('div', { className: 'ssm-hint' }, t('memberHint')),
-                    // 改动计数（§6.3）：零改动不显示；改动行被当前过滤词藏起来时追加提示——它们保存时照样写库
-                    added.length || dropped.length
-                      ? h('div', { className: 'ssm-hint' },
-                        t('draftDiff').replace('{n}', added.length).replace('{m}', dropped.length),
-                        hiddenN ? t('draftHidden').replace('{k}', hiddenN) : '')
-                      : null,
                   ];
-                })(),
-                h('div', { className: 'ssm-row' },
-                  h('button', { disabled: busy, onClick: () => run(async () => {
-                    await call(ctx, 'saveSet', { set: { slug: s.slug, name: s.name, description: edit.desc ?? '', skills: Object.keys(edit.picked).filter((n) => edit.picked[n] && !(resident.has(n) || foreignRes.has(n))) } }); // 描述随保存一并写回（§6.6 入口③，host 透传）；常驻残留顺手移出（§6.4）
-                    if (st.binding?.setSlug === s.slug) await call(ctx, 'bind', { sessionId, slug: s.slug }); // 立即收敛生效清单，不留「改了但没生效」窗口
-                    setEdit(null);
-                  }) }, t('saveBtn')),
-                  h('button', { disabled: busy, onClick: () => setEdit(null) }, '×')))
+                })())
             : null)),
           h('div', { className: 'ssm-p-actions' },
             saveOpen

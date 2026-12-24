@@ -2573,7 +2573,7 @@ const CASES = [
   },
   {
     id: 'members-grouping',
-    title: 'client.js：成员抽屉三段（当前成员 / 候选技能 / 常驻·不属于本集）+ 草稿差异可见 + 保存剔除常驻残留（设计 2026-11-20 §6.2–§6.4）',
+    title: 'client.js：成员抽屉三段（当前成员 / 候选技能 / 常驻·不属于本集）+ 草稿差异可见 + 保存剔除常驻残留（设计 2026-11-20 §6.2–§6.4）+ 动作条置顶（用户报告 2026-12-24）',
     async run() {
       const file = path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager', 'client.js');
       const raw = fs.readFileSync(file, 'utf8');
@@ -2585,6 +2585,14 @@ const CASES = [
         '上段按**持久名单**分流而非按草稿 picked：改成按 picked 排，取消勾选的成员会两头不落、直接消失（Review Focus #1）');
       ok(/t\('pendingRemove'\)/.test(body) && /t\('pendingAdd'\)/.test(body), '草稿差异徽章：待移除（warn）/ 待加入（muted）');
       ok(/t\('draftDiff'\)/.test(body) && /t\('draftHidden'\)/.test(body), '改动计数行：含被过滤词藏起来的改动数（保存前可见）');
+      // 动作条置顶（用户报告 2026-12-24）：保存/× 与改动计数移到分区列表之上——库技能多时底部按钮不可见，新手找不到保存
+      const dwStart = body.indexOf('edit?.slug === s.slug');
+      const dwEnd = body.indexOf('ssm-p-actions', dwStart);
+      const dw = body.slice(dwStart, dwEnd > dwStart ? dwEnd : dwStart + 4000);
+      ok(dwStart > 0 && dwEnd > dwStart, '抽屉块可定位（edit?.slug === s.slug → ssm-p-actions 之间）');
+      eq((dw.match(/t\('saveBtn'\)/g) ?? []).length, 1, '抽屉内保存钮恰一个：动作条置顶后底部不得留双份');
+      ok(dw.indexOf("t('saveBtn')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '动作条在分区列表之上');
+      ok(dw.indexOf("t('draftDiff')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '改动计数随动作条置顶：保存决策的上下文贴着保存钮');
       ok(/t\('residentSecHint'\)/.test(body), '常驻残留段带解释：保存后会从本集名单移除');
       ok(/skills: Object\.keys\(edit\.picked\)\.filter\(\(n\) => edit\.picked\[n\] && !\(resident\.has\(n\) \|\| foreignRes\.has\(n\)\)\)/.test(body),
         '保存名单剔除常驻残留（GLOSSARY「全局常驻」边界句的落点，不静默：上面有只读段与 hint）');
