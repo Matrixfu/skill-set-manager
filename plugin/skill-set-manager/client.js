@@ -64,7 +64,7 @@ window.__ModuleLoader__.load({
         importDefaultHint: '每个缺失技能选一项；不选 = 忽略（插件不自动联网安装）', importApplied: '导入完成',
         claimGo: '认领来源', claimEdit: '改认领', claimSourcePh: '来源 owner/repo[/subpath]', claimCommitPh: 'commit（可空）',
         claimUndo: '撤认领', claimHint: '认领 = 以当前盘上内容为基线写 manifest（此后本地改动可被升级识别并跳过）',
-        editMembers: '成员', editTitle: '编辑成员', saveBtn: '保存',
+        editMembers: '成员', editTitle: '编辑成员', saveBtn: '保存', editCancel: '取消',
         memberHint: '勾选 = 该集包含，保存即写回；当前绑定集会立即重新生成生效清单（会话临时覆盖保留）；全局常驻技能所有集自动包含，故不进候选（用户 2026-10-26）', memberMissing: '不在库', memberResidentTag: '已是全局常驻·自动包含',
         // 长任务态（设计 2026-10-29）：阶段文案只描述「还在等 host」，不假装知道真实边界
         taskConnect: '正在连接 GitHub…', taskFetching: '正在浅克隆仓库并检出文件…', taskSlowRepo: '仍在拉取：大仓库可能要 1–2 分钟',
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
         importDefaultHint: 'Pick one per missing skill; unpicked = ignore (no automatic network install)', importApplied: 'Import done',
         claimGo: 'Claim source', claimEdit: 'Re-claim', claimSourcePh: 'source owner/repo[/subpath]', claimCommitPh: 'commit (optional)',
         claimUndo: 'Unclaim', claimHint: 'Claiming writes a manifest with the current files as baseline (later local edits are then detected and skipped on update)',
-        editMembers: 'Members', editTitle: 'Edit members', saveBtn: 'Save',
+        editMembers: 'Members', editTitle: 'Edit members', saveBtn: 'Save', editCancel: 'Cancel',
         memberHint: 'Checked = in this set; Save writes it back. The bound set rebuilds its effective list immediately (session overrides stay). Global resident skills are auto-included in every set, so they are not offered as candidates', memberMissing: 'not in library', memberResidentTag: 'already global resident · auto-included',
         taskConnect: 'Connecting to GitHub…', taskFetching: 'Shallow-cloning the repo and checking out files…', taskSlowRepo: 'Still fetching: large repos can take 1–2 minutes',
         taskImport: 'Installing the selected skills by pin…', taskUpdateCheck: 'Comparing against the remote commit…', taskUpdateApply: 'Fetching the remote and writing files back…',
@@ -761,7 +761,7 @@ window.__ModuleLoader__.load({
                   const dropped = inSet.filter((n) => !edit.picked[n]);
                   const hiddenN = [...added, ...dropped].filter((n) => !listed.some((r) => r.name === n)).length; // 改动行被过滤词藏起来仍会写库（§6.3）
                   return [
-                    // 动作条（置顶，用户报告 2026-12-24）：保存/× 第一行，改动计数贴旁（§6.3 计数随保存决策走；
+                    // 动作条（置顶，用户报告 2026-12-24）：保存/取消 第一行，改动计数贴旁（§6.3 计数随保存决策走；
                     // 零改动不显示；改动行被当前过滤词藏起来时照样追加提示——它们保存时照样写库）
                     h('div', { className: 'ssm-row', style: { flexWrap: 'wrap' } },
                       h('button', { disabled: busy, onClick: () => run(async () => {
@@ -769,7 +769,7 @@ window.__ModuleLoader__.load({
                         if (st.binding?.setSlug === s.slug) await call(ctx, 'bind', { sessionId, slug: s.slug }); // 立即收敛生效清单，不留「改了但没生效」窗口
                         setEdit(null);
                       }) }, t('saveBtn')),
-                      h('button', { disabled: busy, onClick: () => setEdit(null) }, '×'),
+                      h('button', { disabled: busy, onClick: () => setEdit(null) }, t('editCancel')),
                       added.length || dropped.length
                         ? h('span', { className: 'ssm-n' },
                           t('draftDiff').replace('{n}', added.length).replace('{m}', dropped.length),

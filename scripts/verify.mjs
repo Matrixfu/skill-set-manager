@@ -2593,6 +2593,7 @@ const CASES = [
       eq((dw.match(/t\('saveBtn'\)/g) ?? []).length, 1, '抽屉内保存钮恰一个：动作条置顶后底部不得留双份');
       ok(dw.indexOf("t('saveBtn')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '动作条在分区列表之上');
       ok(dw.indexOf("t('draftDiff')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '改动计数随动作条置顶：保存决策的上下文贴着保存钮');
+      ok(/h\('button', \{ disabled: busy, onClick: \(\) => setEdit\(null\) \}, t\('editCancel'\)\)/.test(body), '取消钮用文字「取消/Cancel」而非裸 ×（用户报告 2026-12-24：× 易被误读成删除）');
       ok(/t\('residentSecHint'\)/.test(body), '常驻残留段带解释：保存后会从本集名单移除');
       ok(/skills: Object\.keys\(edit\.picked\)\.filter\(\(n\) => edit\.picked\[n\] && !\(resident\.has\(n\) \|\| foreignRes\.has\(n\)\)\)/.test(body),
         '保存名单剔除常驻残留（GLOSSARY「全局常驻」边界句的落点，不静默：上面有只读段与 hint）');
