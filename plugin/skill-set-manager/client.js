@@ -548,7 +548,7 @@ window.__ModuleLoader__.load({
       const [io, setIo] = React.useState(null); // {mode:'export'|'import', text, copied?}
       const [confirmUnbind, setConfirmUnbind] = React.useState(false);
       const [edit, setEdit] = React.useState(null); // {slug, picked:{name:true}}——编辑成员表单（§5#2）
-      const editCardRef = React.useRef(null); // 抽屉卡 ref：打开时滚入视野（用户报告 2026-12-24：库技能多时抽屉可能开在面板视口外）
+      const editTitleRef = React.useRef(null); // 抽屉标题行 ref：打开时最小滚动露出标题——整卡 scrollIntoView 对超高元素会过度滚动、把集卡挤出视野（用户报告 2026-12-24）
       const [q, setQ] = React.useState(''); // P3 搜索框（设计 §6.3）：非空 → 结果列表替换三区
       const [mq, setMq] = React.useState(''); // P3 成员编辑表单过滤（§6.2；勾选态 picked 按名字存，过滤不丢）
       const locked = !!tasks.running || busy; // 长任务在飞时 host 事件循环也被 spawnSync 占住，此处不再另起 RPC
@@ -700,7 +700,7 @@ window.__ModuleLoader__.load({
                 h(PBadge, { kind: 'muted', text: `${(s.skills ?? []).length} ${t('skillsCount')}` }),
                 s.updatedAt ? h('span', { className: 'ssm-p-desc' }, `${t('updatedAt')} ${String(s.updatedAt).slice(0, 10)}`) : null),
               h('span', { className: 'ssm-grow' }, null),
-              h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('editMembers'), 'aria-label': t('editMembers'), onClick: () => { setEdit({ slug: s.slug, picked: Object.fromEntries((s.skills ?? []).map((n) => [n, true])), desc: s.description ?? '' }); requestAnimationFrame(() => editCardRef.current?.scrollIntoView({ block: 'nearest' })); } }, h(Icon, { n: 'users' })),
+              h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('editMembers'), 'aria-label': t('editMembers'), onClick: () => { setEdit({ slug: s.slug, picked: Object.fromEntries((s.skills ?? []).map((n) => [n, true])), desc: s.description ?? '' }); requestAnimationFrame(() => editTitleRef.current?.scrollIntoView({ block: 'nearest' })); } }, h(Icon, { n: 'users' })),
               h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('copy'), 'aria-label': t('copy'), onClick: () => run(() => call(ctx, 'copySet', { slug: s.slug })) }, h(Icon, { n: 'copy' })),
               h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('rename'), 'aria-label': t('rename'), onClick: () => { setRenaming(s.slug); setRenameDraft(s.name); setDescDraft(s.description ?? ''); } }, h(Icon, { n: 'pencil' })),
               h('button', { className: 'ssm-p-icon-btn ssm-p-icon-danger', disabled: busy, title: t('del'), 'aria-label': t('del'), onClick: () => setConfirm({ kind: 'del', slug: s.slug }) }, h(Icon, { n: 'trash' }))),
@@ -716,10 +716,11 @@ window.__ModuleLoader__.load({
           // ——该路径仍由 verify case edit-members 固化（摘旧加新、台账无残留、自检绿）。
           // 动作条置顶（用户报告 2026-12-24）：保存/× 从抽屉底部移到标题行下第一行，改动计数随行——
           // 库技能多时候选段可长达近百行，底部按钮要拉很久才见得到，新手几乎找不到保存；
-          // 打开时 scrollIntoView 保证抽屉整体入视野（members-grouping case 钉位置锚）。
+          // 打开时把标题行最小滚入视野——ref 挂标题行而非整卡：整卡 scrollIntoView 对超高元素
+          // 会过度滚动、把集卡挤出视野（用户报告 2026-12-24 二轮；members-grouping case 钉位置锚）。
           edit?.slug === s.slug
-            ? h('div', { className: 'ssm-p-card', ref: editCardRef },
-                h('div', { className: 'ssm-p-card-title' }, t('editTitle'), ' ', s.name,
+            ? h('div', { className: 'ssm-p-card' },
+                h('div', { className: 'ssm-p-card-title', ref: editTitleRef }, t('editTitle'), ' ', s.name,
                   h('span', { className: 'ssm-grow' }, null),
                   h(Icon, { n: 'search', s: 12 }),
                   h('input', { className: 'ssm-p-search', placeholder: t('searchPh'), value: mq, disabled: busy, 'aria-label': t('searchPh'), onChange: (e) => setMq(e.target.value) }),
