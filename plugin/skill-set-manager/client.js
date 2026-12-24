@@ -43,7 +43,7 @@ window.__ModuleLoader__.load({
         unbindGo: '解绑', unbindCurrent: '解绑当前技能集', confirmUnbind: '确认解绑？托管条目将被回收，用户自有条目不动',
         foreignLine: '外来条目（不接管、切换不覆盖）',
         settingsHint: '安装/升级/卸载/回收站/诊断在「设置 → 技能集管理器」',
-        searchPh: '按名称/用途搜索技能…', hitCount: '命中', pendingTag: '待翻译',
+        searchPh: '按名称/用途搜索技能…', hitCount: '命中', pendingTag: '待翻译', clearSearch: '清除',
         residentRow: '全局常驻 · 已在所有项目生效', foreignRow: '外来常驻 · 其他工具放入 ~/.agents/skills',
         providerSec: '插件/Preset 提供', providerHint: '插件或 agent preset 注入，不受技能集管控：切换技能集不移除；停用对应插件即消失', providerRow: '插件/Preset 提供 · 不受技能集管控', providerRowGo: '在「设置 → 插件」停用来源插件',
         goSettings: '去设置 → 技能集管理器管理 ›', // 设计 2026-10-28：未绑定也可起盘临时覆盖（host 台账 setSlug:null），旧 N6「未绑定不可覆盖」口径已废；死键 unboundHint 已删（无使用者，verify 锚同删，用户 2026-11-17）
@@ -64,7 +64,7 @@ window.__ModuleLoader__.load({
         importDefaultHint: '每个缺失技能选一项；不选 = 忽略（插件不自动联网安装）', importApplied: '导入完成',
         claimGo: '认领来源', claimEdit: '改认领', claimSourcePh: '来源 owner/repo[/subpath]', claimCommitPh: 'commit（可空）',
         claimUndo: '撤认领', claimHint: '认领 = 以当前盘上内容为基线写 manifest（此后本地改动可被升级识别并跳过）',
-        editMembers: '成员', editTitle: '编辑成员', saveBtn: '保存', editCancel: '取消',
+        editMembers: '成员', editTitle: '编辑成员', saveBtn: '保存', cancel: '取消',
         memberHint: '勾选 = 该集包含，保存即写回；当前绑定集会立即重新生成生效清单（会话临时覆盖保留）；全局常驻技能所有集自动包含，故不进候选（用户 2026-10-26）', memberMissing: '不在库', memberResidentTag: '已是全局常驻·自动包含',
         // 长任务态（设计 2026-10-29）：阶段文案只描述「还在等 host」，不假装知道真实边界
         taskConnect: '正在连接 GitHub…', taskFetching: '正在浅克隆仓库并检出文件…', taskSlowRepo: '仍在拉取：大仓库可能要 1–2 分钟',
@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
         unbindGo: 'Unbind', unbindCurrent: 'Unbind current set', confirmUnbind: 'Unbind? Managed entries are reclaimed; your own entries stay.',
         foreignLine: 'Foreign entries (untouched by switching)',
         settingsHint: 'Install/update/uninstall/trash/diagnose live in Settings → Skill Sets',
-        searchPh: 'Search skills by name or purpose…', hitCount: 'matches', pendingTag: 'untranslated',
+        searchPh: 'Search skills by name or purpose…', hitCount: 'matches', pendingTag: 'untranslated', clearSearch: 'Clear',
         residentRow: 'Global resident · active in every project', foreignRow: 'Foreign resident · from ~/.agents/skills',
         providerSec: 'Plugin / preset-provided', providerHint: 'Injected by a plugin or agent preset, outside skill-set control: switching sets will not remove them; disable the plugin to hide', providerRow: 'Plugin / preset-provided · not skill-set managed', providerRowGo: 'disable the source plugin in Settings → Plugins',
         goSettings: 'manage in Settings → Skill Sets ›', // 死键 unboundHint 已删（无使用者，verify 锚同删，见 zh 侧同注，用户 2026-11-17）
@@ -145,7 +145,7 @@ window.__ModuleLoader__.load({
         importDefaultHint: 'Pick one per missing skill; unpicked = ignore (no automatic network install)', importApplied: 'Import done',
         claimGo: 'Claim source', claimEdit: 'Re-claim', claimSourcePh: 'source owner/repo[/subpath]', claimCommitPh: 'commit (optional)',
         claimUndo: 'Unclaim', claimHint: 'Claiming writes a manifest with the current files as baseline (later local edits are then detected and skipped on update)',
-        editMembers: 'Members', editTitle: 'Edit members', saveBtn: 'Save', editCancel: 'Cancel',
+        editMembers: 'Members', editTitle: 'Edit members', saveBtn: 'Save', cancel: 'Cancel',
         memberHint: 'Checked = in this set; Save writes it back. The bound set rebuilds its effective list immediately (session overrides stay). Global resident skills are auto-included in every set, so they are not offered as candidates', memberMissing: 'not in library', memberResidentTag: 'already global resident · auto-included',
         taskConnect: 'Connecting to GitHub…', taskFetching: 'Shallow-cloning the repo and checking out files…', taskSlowRepo: 'Still fetching: large repos can take 1–2 minutes',
         taskImport: 'Installing the selected skills by pin…', taskUpdateCheck: 'Comparing against the remote commit…', taskUpdateApply: 'Fetching the remote and writing files back…',
@@ -372,9 +372,9 @@ window.__ModuleLoader__.load({
           h('span', { className: 'ssm-grow' }, null),
           h('span', { className: 'ssm-n' }, t('taskElapsed').replace('{n}', `${secs}`)),
           // 在飞行：只有批量检查更新挂「取消」（GLOSSARY「取消长任务」，2026-11-20）——走 host longCancel
-          // （置标记 + kill 在飞 git），旧 host 无此 RPC 时 catch 静默。× 仍只在已结束任务：
+          // （置标记 + kill 在飞 git），旧 host 无此 RPC 时 catch 静默。清除钮仍只在已结束任务：
           // 隐藏一个还在跑的任务，等于回到本次要修的「点了没反应」（设计末条判断）
-          tasks.running ? (task.op === 'updateCheckAll' ? h('button', { className: 'ssm-s-btn', onClick: () => call(ctx, 'longCancel', {}).catch(() => {}) }, t('taskCancel')) : null) : h('button', { className: 'ssm-p-icon-btn', onClick: () => clearTask(), title: t('taskDismiss') }, h(Icon, { n: 'x' }))),
+          tasks.running ? (task.op === 'updateCheckAll' ? h('button', { className: 'ssm-s-btn', onClick: () => call(ctx, 'longCancel', {}).catch(() => {}) }, t('taskCancel')) : null) : h('button', { className: 'ssm-p-text-btn', onClick: () => clearTask() }, t('taskDismiss'))),
         h('div', { className: 'ssm-bar' },
           h('div', { className: task.status === 'err' ? 'ssm-bar-fill ssm-bar-err' : task.status === 'ok' ? 'ssm-bar-fill ssm-bar-ok' : 'ssm-bar-fill', style: { width: pct + '%' } })),
         // 取消明细（2026-11-20）：已完成仓的结论照常合并进列表，这里只说还剩多少没查
@@ -586,7 +586,7 @@ window.__ModuleLoader__.load({
       if (!state && !error) return h('div', { className: 'ssm-p-panel', role: 'dialog', 'aria-label': t('panel'), onClick: (e) => e.stopPropagation() },
         h('div', { className: 'ssm-p-head' },
           h(Dot, { st: null }), h('span', { className: 'ssm-p-cur' }, '…'), h('span', { className: 'ssm-grow' }, null),
-          h('button', { className: 'ssm-p-icon-btn', onClick: onClose, 'aria-label': t('close') }, h(Icon, { n: 'x' }))),
+          h('button', { className: 'ssm-p-text-btn', onClick: onClose }, t('close'))),
         h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
           h('div', { className: 'ssm-p-skel' }), h('div', { className: 'ssm-p-skel' }), h('div', { className: 'ssm-p-skel' })));
       const st = state ?? {};
@@ -658,7 +658,7 @@ window.__ModuleLoader__.load({
           st.set?.skills?.length ? h(PBadge, { kind: 'muted', text: `${st.set.skills.length} ${t('skillsCount')}` }) : null,
           h('span', { className: 'ssm-grow' }, null),
           bs || ctx.get('betterSidebar') ? h('button', { className: 'ssm-p-icon-btn', title: t('openRight'), 'aria-label': t('openRight'), onClick: () => (bs ?? ctx.get('betterSidebar'))?.openTab({ type: 'skill-set-manager:detail', title: t('tabTitle') }, { sessionId }) }, h(Icon, { n: 'external' })) : null,
-          h('button', { className: 'ssm-p-icon-btn', onClick: onClose, 'aria-label': t('close') }, h(Icon, { n: 'x' }))),
+          h('button', { className: 'ssm-p-text-btn', onClick: onClose }, t('close'))),
         h(TaskStrip, { t, tasks, ctx }), // 面板顶部一条：导入块（io）被关掉后，进度与结果仍在这行上（设计 §5）
         st.projectRoot ? h('div', { className: 'ssm-p-rootline' }, h('span', { title: st.projectRoot }, t('projectRoot'), '：', st.projectRoot), st.rootDrift ? h(PBadge, { kind: 'warn', text: t('rootDrift') }) : null) : null,
         st.presetWarn ? h('div', { className: 'ssm-p-banner ssm-p-banner-warn' }, h(Icon, { n: 'alert' }), st.presetWarn) : null,
@@ -682,12 +682,12 @@ window.__ModuleLoader__.load({
         confirm?.kind === 'switch'
           ? h('div', { className: 'ssm-confirm' }, t('confirmSwitch'), ' ', st.projectRoot, ' ',
               h('button', { autoFocus: true, disabled: busy, onClick: () => run(() => call(ctx, 'switchSet', { sessionId, slug: confirm.slug })) }, t('switchTo')),
-              h('button', { onClick: () => setConfirm(null) }, '×'))
+              h('button', { onClick: () => setConfirm(null) }, t('cancel')))
           : null,
         confirm?.kind === 'del'
           ? h('div', { className: 'ssm-confirm' }, t('confirmDel'), ' ', confirm.slug, ' ',
               h('button', { autoFocus: true, disabled: busy, className: 'ssm-danger', onClick: () => run(() => call(ctx, 'deleteSet', { slug: confirm.slug })) }, t('del')),
-              h('button', { onClick: () => setConfirm(null) }, '×'))
+              h('button', { onClick: () => setConfirm(null) }, t('cancel')))
           : null,
         h('div', { className: 'ssm-p-card' },
           h('div', { className: 'ssm-p-card-title' }, t('sets'), (st.sets ?? []).length ? h(PBadge, { kind: 'muted', text: String((st.sets ?? []).length) }) : null),
@@ -710,7 +710,7 @@ window.__ModuleLoader__.load({
                   h('input', { className: 'ssm-input', autoFocus: true, value: renameDraft, disabled: busy, 'aria-label': t('rename'), onChange: (e) => setRenameDraft(e.target.value) }),
                   h('input', { className: 'ssm-input', placeholder: t('descPh'), value: descDraft, disabled: busy, 'aria-label': t('descPh'), onChange: (e) => setDescDraft(e.target.value) }),
                   h('button', { disabled: busy || !renameDraft.trim(), onClick: () => run(async () => { const name = renameDraft.trim(); if (name !== s.name) await call(ctx, 'renameSet', { slug: s.slug, name }); if (descDraft !== (s.description ?? '')) await call(ctx, 'saveSet', { set: { slug: s.slug, name, description: descDraft, skills: s.skills ?? [] } }); setRenaming(null); }) }, '✓'),
-                  h('button', { disabled: busy, onClick: () => setRenaming(null) }, '×'))
+                  h('button', { disabled: busy, onClick: () => setRenaming(null) }, t('cancel')))
               : null,
           // 编辑成员抽屉（Task 4，spec §6.5）：chips → 同款 SkillRow；描述输入（§6.6 入口③）；saveSet 写回语义不变
           // ——该路径仍由 verify case edit-members 固化（摘旧加新、台账无残留、自检绿）。
@@ -724,7 +724,7 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'ssm-grow' }, null),
                   h(Icon, { n: 'search', s: 12 }),
                   h('input', { className: 'ssm-p-search', placeholder: t('searchPh'), value: mq, disabled: busy, 'aria-label': t('searchPh'), onChange: (e) => setMq(e.target.value) }),
-                  mq ? h('button', { className: 'ssm-p-icon-btn', disabled: busy, 'aria-label': t('none'), onClick: () => setMq('') }, h(Icon, { n: 'x', s: 12 })) : null),
+                  mq ? h('button', { className: 'ssm-p-text-btn', disabled: busy, onClick: () => setMq('') }, t('clearSearch')) : null),
                 ...(() => { // 成员抽屉三段（设计 2026-11-20 §6.2/§6.3）：上段=打开抽屉时该集的成员（持久态：点击不重排，保存后才换位）；
                   // 中段=候选技能；末段=集名单里残留的常驻名（只读，保存时移出名单）。
                   // 常驻 = 所有集自动包含（§17#3）→ 不进成员候选（用户报告 2026-10-26，与另存为 excludeResident 同口径）；
@@ -769,7 +769,7 @@ window.__ModuleLoader__.load({
                         if (st.binding?.setSlug === s.slug) await call(ctx, 'bind', { sessionId, slug: s.slug }); // 立即收敛生效清单，不留「改了但没生效」窗口
                         setEdit(null);
                       }) }, t('saveBtn')),
-                      h('button', { disabled: busy, onClick: () => setEdit(null) }, t('editCancel')),
+                      h('button', { disabled: busy, onClick: () => setEdit(null) }, t('cancel')),
                       added.length || dropped.length
                         ? h('span', { className: 'ssm-n' },
                           t('draftDiff').replace('{n}', added.length).replace('{m}', dropped.length),
@@ -800,7 +800,7 @@ window.__ModuleLoader__.load({
                     if (!bound && s?.slug) await call(ctx, 'bind', { sessionId, slug: s.slug }); // 存集即生效（dropOverrideOnBind）
                     setDraft(''); setSaveDesc(''); setSaveOpen(false);
                   }) }, '✓'),
-                  h('button', { disabled: busy, onClick: () => { setSaveOpen(false); setDraft(''); setSaveDesc(''); } }, '×'))
+                  h('button', { disabled: busy, onClick: () => { setSaveOpen(false); setDraft(''); setSaveDesc(''); } }, t('cancel')))
               : null,
             h('button', { className: 'ssm-p-text-btn', disabled: busy || (!bound && !managed.length), title: !bound && !managed.length ? t('draftHint') : t('saveAs'), 'aria-label': t('saveAs'), onClick: () => setSaveOpen(true) }, h(Icon, { n: 'save', s: 12 }), t('saveAs')),
             h('button', { className: 'ssm-p-icon-btn', disabled: busy, title: t('importJson'), 'aria-label': t('importJson'), onClick: () => setIo({ mode: 'import', text: '{"sets":[]}', copied: false }) }, h(Icon, { n: 'download' })),
@@ -884,12 +884,12 @@ window.__ModuleLoader__.load({
                       }, t('importPreviewBtn')),
                 io.mode === 'export' && io.copied ? h('span', { className: 'ssm-ok' }, t('copied')) : null,
                 h('span', { className: 'ssm-grow' }, null),
-                h('button', { disabled: busy, onClick: () => setIo(null) }, '×')))
+                h('button', { disabled: busy, onClick: () => setIo(null) }, t('close'))))
           : null,
         st.binding?.setSlug && confirmUnbind
           ? h('div', { className: 'ssm-confirm' }, t('confirmUnbind'), ' ',
               h('button', { autoFocus: true, disabled: busy, className: 'ssm-danger', onClick: () => run(() => call(ctx, 'unbind', { sessionId })) }, t('unbindGo')),
-              h('button', { onClick: () => setConfirmUnbind(false) }, '×'))
+              h('button', { onClick: () => setConfirmUnbind(false) }, t('cancel')))
           : null,
         (sc.foreign?.length ? h('div', { className: 'ssm-hint' }, t('foreignLine'), '：', (sc.foreign ?? []).join(', ')) : null),
         // 生效清单卡（甲案，spec §6.4）：搜索框并进标题行；默认视图 = 生效行 + 折叠灰区；搜索 = 生效中/候选两段
@@ -899,7 +899,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'ssm-grow' }, null),
             h(Icon, { n: 'search', s: 12 }),
             h('input', { className: 'ssm-p-search', placeholder: t('searchPh'), value: q, disabled: busy, 'aria-label': t('searchPh'), onChange: (e) => setQ(e.target.value) }),
-            q ? h('button', { className: 'ssm-p-icon-btn', disabled: busy, 'aria-label': t('none'), onClick: () => setQ('') }, h(Icon, { n: 'x', s: 12 })) : null),
+            q ? h('button', { className: 'ssm-p-text-btn', disabled: busy, onClick: () => setQ('') }, t('clearSearch')) : null),
           bound && st.sessionOverrideActive
             ? h('div', { className: 'ssm-p-banner ssm-p-banner-warn' }, h(Icon, { n: 'alert' }),
                 t('ovBanner').replace('{n}', String((ov.removed ?? []).length)).replace('{m}', String((ov.added ?? []).length)),
@@ -1367,7 +1367,7 @@ window.__ModuleLoader__.load({
                 h('button', { className: 'ssm-p-icon-btn ssm-p-icon-danger', disabled: locked, title: iTitle(t('sAriaUninstall')), 'aria-label': t('sAriaUninstall'), onClick: () => setConfirmUn(x.name) }, h(Icon, { n: 'trash' })),
               ],
               sub: h(React.Fragment, null,
-                // 行内认领来源（§8.1）：输入行嵌进卡内，保存/撤认领/取消收进图标钮（Electron 无 window.prompt，§6.4）
+                // 行内认领来源（§8.1）：输入行嵌进卡内，保存/撤认领收进图标钮，关闭为文字钮（Electron 无 window.prompt，§6.4）
                 claimOf === x.name
                   ? h(React.Fragment, null,
                       h('div', { className: 'ssm-p-row' },
@@ -1377,7 +1377,7 @@ window.__ModuleLoader__.load({
                         x.source !== 'unknown' && x.source !== 'placeholder'
                           ? h('button', { className: 'ssm-p-icon-btn', disabled: locked, title: iTitle(t('claimUndo')), 'aria-label': t('claimUndo'), onClick: () => run(`claim:${x.name}`, async () => { await call(ctx, 'claimSource', { name: x.name, source: 'unknown' }); setClaimOf(null); await load(); }) }, h(Icon, { n: 'undo' }))
                           : null,
-                        h('button', { className: 'ssm-p-icon-btn', disabled: locked, title: t('close'), 'aria-label': t('close'), onClick: () => setClaimOf(null) }, h(Icon, { n: 'x' }))),
+                        h('button', { className: 'ssm-p-text-btn', disabled: locked, onClick: () => setClaimOf(null) }, t('close'))),
                       h('div', { className: 'ssm-p-desc' }, t('claimHint')))
                   : null,
                 // 检查更新结果 = banner 语态（§6.5）；文件级 diff 名单仍逐行（§13.6 / review m5）
@@ -1404,7 +1404,7 @@ window.__ModuleLoader__.load({
                 confirmUn === x.name
                   ? h('div', { className: 'ssm-p-banner ssm-p-banner-error' }, h(Icon, { n: 'alert' }), t('confirmUn'), ' ', x.name, ' ',
                       h('button', { className: 'ssm-p-banner-cta', autoFocus: true, disabled: locked, title: busyTitle, onClick: () => startLong(ctx, 'uninstallSkill', x.name, { name: x.name }, { onDone: (s) => { if (!s.ok) return; setConfirmUn(null); setUpRes((m) => ({ ...m, [x.name]: null })); load(); } }) }, t('uninstallGo')),
-                      h('button', { onClick: () => setConfirmUn(null) }, '×'))
+                      h('button', { onClick: () => setConfirmUn(null) }, t('cancel')))
                   : null,
                 // 回收站展开（§6.5）：行卡同款 + 备份标签胶囊 muted + 恢复按钮品牌软底复刻
                 backupsOf?.name === x.name
@@ -1613,7 +1613,7 @@ window.__ModuleLoader__.load({
 .ssm-p-setname{font-weight:600;color:var(--dsw-alias-label-primary);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ssm-p-banner button{font:inherit;font-size:11px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;padding:2px 8px;cursor:pointer;opacity:.85}
 .ssm-p-banner button:hover{opacity:1}
-.ssm-p-banner .ssm-p-banner-cta{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 26%,transparent);border-color:var(--dsw-alias-state-error-primary,#e5484d);color:var(--dsw-alias-label-primary);opacity:1} /* 卸载二次确认的破坏性动作钮强调变体（终审 Minor 2）：error 软底实心，与同条 × 取消（透明描边）视觉可辨 */
+.ssm-p-banner .ssm-p-banner-cta{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 26%,transparent);border-color:var(--dsw-alias-state-error-primary,#e5484d);color:var(--dsw-alias-label-primary);opacity:1} /* 卸载二次确认的破坏性动作钮强调变体（终审 Minor 2）：error 软底实心，与同条取消（透明描边）视觉可辨 */
 .ssm-p-banner .ssm-p-banner-cta:hover{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 38%,transparent);opacity:1}
 .ssm-p-banner .ssm-spin{margin:0} /* 转圈自带 margin-right:5px 与 banner gap:8px 叠加多约 13px（终审 Minor 观感）：banner 内归零，间距交给 gap 统一 */
 .ssm-p-search{flex:0 1 220px;min-width:120px;font:inherit;font-size:12px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:999px;padding:3px 10px}

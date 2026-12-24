@@ -2593,7 +2593,7 @@ const CASES = [
       eq((dw.match(/t\('saveBtn'\)/g) ?? []).length, 1, '抽屉内保存钮恰一个：动作条置顶后底部不得留双份');
       ok(dw.indexOf("t('saveBtn')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '动作条在分区列表之上');
       ok(dw.indexOf("t('draftDiff')") < dw.indexOf("key: 'on', label: t('memberSecOn')"), '改动计数随动作条置顶：保存决策的上下文贴着保存钮');
-      ok(/h\('button', \{ disabled: busy, onClick: \(\) => setEdit\(null\) \}, t\('editCancel'\)\)/.test(body), '取消钮用文字「取消/Cancel」而非裸 ×（用户报告 2026-12-24：× 易被误读成删除）');
+      ok(/h\('button', \{ disabled: busy, onClick: \(\) => setEdit\(null\) \}, t\('cancel'\)\)/.test(body), '取消钮用文字「取消/Cancel」而非裸 ×（用户报告 2026-12-24：× 易被误读成删除）');
       ok(/t\('residentSecHint'\)/.test(body), '常驻残留段带解释：保存后会从本集名单移除');
       ok(/skills: Object\.keys\(edit\.picked\)\.filter\(\(n\) => edit\.picked\[n\] && !\(resident\.has\(n\) \|\| foreignRes\.has\(n\)\)\)/.test(body),
         '保存名单剔除常驻残留（GLOSSARY「全局常驻」边界句的落点，不静默：上面有只读段与 hint）');
@@ -2607,6 +2607,18 @@ const CASES = [
       const gl = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'GLOSSARY.md'), 'utf8');
       ok(gl.includes('**候选技能（Candidate Skills）**'), 'GLOSSARY 收录「候选技能」词条（设计 2026-11-20 §9）');
       ok(gl.includes('冗余引用'), 'GLOSSARY「全局常驻」补边界句：集名单里残留的常驻名是冗余引用');
+    },
+  },
+  {
+    id: 'button-text-no-x',
+    title: 'client.js：确认/取消/清除/关闭钮全文字化，无裸 × 符号与 × 图标（用户报告 2026-12-24：× 易被误读成删除）',
+    async run() {
+      const file = path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager', 'client.js');
+      const raw = fs.readFileSync(file, 'utf8');
+      const body = raw.replace(/(^|[ \t])\/\/[^\n]*/gm, '');
+      ok(!/\},\s*'×'\)/.test(body), '无裸 × 文字钮：切换/删除/改名/另存为/解绑/卸载/导入导出行全改「取消/关闭」');
+      ok(!/n: 'x'/.test(body), '无 × 图标钮：面板头关闭/抽屉与 composer 搜索清除/任务条清除/认领关闭全改文字钮');
+      ok(/t\('cancel'\)/.test(body) && /t\('close'\)/.test(body) && /t\('taskDismiss'\)/.test(body) && /t\('clearSearch'\)/.test(body), '文字化键集齐全：cancel/close/taskDismiss/clearSearch');
     },
   },
   {
@@ -2812,7 +2824,7 @@ const CASES = [
       ok(/setInterval\(tick, 500\)/.test(body), '耗时每 500ms 刷一次');
       ok(/tasks\.running \? \(task\.op === 'updateCheckAll' \? h\('button', \{ className: 'ssm-s-btn', onClick: \(\) => call\(ctx, 'longCancel', \{\}\)/.test(body),
         '在飞行：只有批量检查更新挂「取消」钮（2026-11-20 取消长任务：走 host longCancel，别的 op 不提供）');
-      ok(/\) : h\('button', \{ className: 'ssm-p-icon-btn', onClick: \(\) => clearTask\(\)/.test(body), '× 仍只在已结束任务：隐藏一个还在跑的任务=「点了没反应」（spec §6.3）');
+      ok(/\) : h\('button', \{ className: 'ssm-p-text-btn', onClick: \(\) => clearTask\(\)/.test(body), '清除钮仍只在已结束任务（文字化）：隐藏一个还在跑的任务=「点了没反应」（spec §6.3）');
       ok(/\.\.\.\(task\.warnings \?\? \[\]\)\.map/.test(body), 'warnings 可见（Review Focus #3）');
       ok(/className: task\.status === 'err' \? 'ssm-bar-fill ssm-bar-err'/.test(body), '失败染红，不转绿（Review Focus #3）');
       ok(/task\.status === 'running' \? t\(taskStageKey\(task, now\)\) : task\.status === 'ok' \? t\('opDone'\) : task\.status === 'cancelled' \? t\('taskCancelled'\) : null/.test(body), '结束后文案收口：完成/已取消显文案，失败交给下方红行（终审 I1/N3 + 2026-11-20 取消语态）');
