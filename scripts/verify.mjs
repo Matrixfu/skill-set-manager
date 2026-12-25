@@ -3126,6 +3126,7 @@ const CASES = [
       ok(/applyRes \? h\(React\.Fragment/.test(body), '结果横幅：汇总语态 + 仓级/行级失败明细');
       ok(/className: 'ssm-p-icon-btn ssm-p-icon-warn', disabled: locked, title: iTitle\(t\('clearCache'\)\)/.test(body), '清空缓存钮挂警示黄类（谨慎但非破坏——红留给破坏性动作，用户 2026-12-25）');
       ok(/\.ssm-p-icon-warn\{color:var\(--dsw-alias-state-warn-primary/.test(src), '.ssm-p-icon-warn 规则存在（官方 warn token，与 banner/tag warn 同族）');
+      ok(/\.ssm-p-row>\.ssm-p-icon-warn\{color:var\(--dsw-alias-state-warn-primary/.test(src), '警示黄有行内抬回规则：.ssm-p-row>.ssm-p-icon-btn (0,2,0) 压过单类 warn——同款特异性坑先例 .ssm-p-row>.ssm-s-btn（用户 2026-12-25 验收报白钮）');
       const gl = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'GLOSSARY.md'), 'utf8');
       ok(gl.includes('**批量应用更新（Batch Apply Updates）**'), 'GLOSSARY 收录「批量应用更新」词条（2026-12-25）');
     },
