@@ -9,6 +9,8 @@
  *      并证明退役旧类（§5.5 矩阵 + Task 6.3 清理清单）既没在 CSS 里长回来、也没被 JS className 字面引用。
  *   ⑥ 面板秒开：Panel 首屏吃 chip 预拉的 bus 快照（seed），且 seed 传入前比对 sessionId。
  *   ⑦ 徽章词表：每个用到的 `kind:'…'` 必须在 CSS 里有 `.ssm-p-tag-<kind>` 规则（PBadge 直接拼类名，缺规则只静默渲染成裸文本）。
+ *   ⑧ 图标色变体行内抬回：每条单类 `.ssm-p-icon-<x>{color:C}` 必须有同色 `.ssm-p-row>.ssm-p-icon-<x>` 抬回规则、且位于行基规则之后
+ *      （行基规则 (0,2,0) 压过单类 (0,1,0)，静息态被压白——坑两次：.ssm-s-btn / .ssm-p-icon-warn，2026-12-25 retro）。
  * 用法: node scripts/ui-gates.mjs  （退出码 0=全绿；FAIL 列明细）
  */
 import fs from 'node:fs';
@@ -172,6 +174,24 @@ for (const k of USED_KINDS) {
 }
 for (const k of BADGE_CSS) {
   if (!new RegExp(`kind:\\s*'${k}'`).test(src)) fails.push(`badge-kinds: CSS 有 .ssm-p-tag-${k} 但代码没用到（徽章语汇里的死类，删掉别留假词表）`);
+}
+
+// ⑧ 图标色变体行内抬回（2026-12-25 retro：坑两次——行基规则「.ssm-p-row>.ssm-p-icon-btn」(0,2,0) 压过单类色规则
+//    (0,1,0)，静息态被压白：.ssm-s-btn 第一次、.ssm-p-icon-warn 第二次用户验收报白钮）。每条单类
+//    「.ssm-p-icon-<x>{color:C}」（x≠btn）必须有同色行内抬回「.ssm-p-row>.ssm-p-icon-<x>{color:C}」，
+//    且位于行基规则之后（同特异性 0,2,0 源码顺序决胜）。hover 不纳入——hover 走标准语态是故意的（icon-danger 先例）。
+{
+  const baseIdx = src.indexOf('.ssm-p-row>.ssm-p-icon-btn{');
+  if (baseIdx < 0) fails.push('icon-colors: 行基规则「.ssm-p-row>.ssm-p-icon-btn」缺失（抬回检查失去锚）');
+  else {
+    for (const m of src.matchAll(/(?<![\w>-])\.ssm-p-icon-([a-z][a-z0-9-]*)\{color:([^}]+)\}/g)) {
+      const name = m[1];
+      if (name === 'btn') continue;
+      const pull = new RegExp(`\\.ssm-p-row>\\.ssm-p-icon-${name}\\{color:${m[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}`).exec(src);
+      if (!pull) fails.push(`icon-colors: 色变体 .ssm-p-icon-${name} 缺行内抬回规则 .ssm-p-row>.ssm-p-icon-${name}{color:同}（行基规则 (0,2,0) 压过单类 (0,1,0) → 静息态被压白，用户 2026-12-25 报白钮）`);
+      else if (pull.index < baseIdx) fails.push(`icon-colors: 抬回规则 .ssm-p-row>.ssm-p-icon-${name} 必须在 .ssm-p-row>.ssm-p-icon-btn 之后（同特异性 0,2,0 源码顺序决胜）`);
+    }
+  }
 }
 
 if (fails.length) {

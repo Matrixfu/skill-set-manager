@@ -1651,6 +1651,7 @@ window.__ModuleLoader__.load({
 .ssm-p-row>button:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 20%,transparent)}
 .ssm-p-row>.ssm-p-icon-btn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);color:var(--dsw-alias-label-primary)}
 .ssm-p-row>.ssm-p-icon-warn{color:var(--dsw-alias-state-warn-primary,#f5a623)} /* 清空上游缓存钮警示黄抬回：行内「.ssm-p-row>.ssm-p-icon-btn」(0,2,0) 压过单类「.ssm-p-icon-warn」(0,1,0)——同款特异性坑先例见「.ssm-p-row>.ssm-s-btn」抬回（用户 2026-12-25 验收报白钮）；hover 走标准语态与 icon-danger 先例一致 */
+.ssm-p-row>.ssm-p-icon-danger{color:var(--dsw-alias-state-error-primary,#e5484d)} /* 防御性抬回：卸载/删除钮今天在 .ssm-p-actions 里不踩行内规则，将来 danger 色图标钮进行内时 ui-gates ⑧ 要求本规则在位 */
 .ssm-p-gray{opacity:.55}
 .ssm-p-name{color:var(--dsw-alias-label-primary);font-size:13px;flex:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ssm-p-strike{text-decoration:line-through;color:var(--dsw-alias-label-secondary)}
