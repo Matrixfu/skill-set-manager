@@ -122,10 +122,19 @@ export async function checkUpdate(roots, name, { fetch, fs: fsImpl = fs } = {}) 
 export async function applyUpdate(roots, name, { fetch, backup, fs: fsImpl = fs } = {}) {
   const dir = path.join(roots.libraryRoot, name);
   const manifest = loadUpdatable(dir, name, fsImpl);
-  const { commit, skillsDir } = await fetch(manifest.source); // 全程只拉一次上游（review n7）
-  const chk = buildChk(name, manifest, commit, skillsDir, dir, fsImpl);
+  const got = await fetch(manifest.source); // 全程只拉一次上游（review n7）
+  return await applyFetched(name, dir, manifest, got, { backup, fs: fsImpl });
+}
+
+/**
+ * 单技能与批量（GLOSSARY「批量应用更新」2026-12-25）共用的应用体：接收已拉取的
+ * {commit, skillsDir}——「全程只拉一次上游」是调用方的责任（批量按来源仓库分组每仓一拉），
+ * 本函数只做三份比对 → 备份 → 写盘 → manifest 前进。返回形状与 applyUpdate 全同。
+ */
+async function applyFetched(name, dir, manifest, got, { backup, fs: fsImpl = fs } = {}) {
+  const chk = buildChk(name, manifest, got.commit, got.skillsDir, dir, fsImpl);
   if (chk.upToDate) return { ...chk, updated: [], skipped: [], backup: null };
-  const upDir = upstreamDirOf(skillsDir, name, fsImpl);
+  const upDir = upstreamDirOf(got.skillsDir, name, fsImpl);
   const oldBaseline = manifest.files || {};
   const backupPath = backup ? await backup(name) : null;
   const updated = [];
@@ -192,4 +201,40 @@ export async function checkUpdateAll(roots, { fetch, sources = null, cancelled =
   const out = { results, failedSources };
   if (wasCancelled) { out.cancelled = true; out.unchecked = groupList.length - checkedGroups; }
   return out;
+}
+
+/**
+ * 批量应用更新（GLOSSARY「批量应用更新」，2026-12-25）：按来源仓库分组、每仓只拉一次、
+ * 逐技能对成员应用（备份→写盘→manifest 前进）；不必先检查（拉取+比对+写回自足），幂等——
+ * 已最新的技能只比对不写盘、不产生备份。单个来源仓库失败不中止整批——失败仓库进
+ * failedSources；组内单技能定位失败（上游删了该技能等）不进 failedSources，逐技能带 error
+ * 上报（仓级/行级分列镜像 checkUpdateAll）。无 manifest / 本地技能（source unknown）不参与
+ * （§8.1，与单技能检查同口径）；`.` 开头目录（.backups）跳过。
+ * 不提供取消——写盘中途没有安全的中止点（GLOSSARY「取消长任务」裁定，2026-12-25）。
+ */
+export async function applyUpdateAll(roots, { fetch, backup, fs: fsImpl = fs } = {}) {
+  const groups = new Map();
+  let entries = [];
+  try { entries = fsImpl.readdirSync(roots.libraryRoot, { withFileTypes: true }); } catch {}
+  for (const ent of entries) {
+    if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
+    const dir = path.join(roots.libraryRoot, ent.name);
+    const manifest = readManifest(dir, { fs: fsImpl });
+    if (!manifest || manifest.source === 'unknown') continue;
+    if (!groups.has(manifest.source)) groups.set(manifest.source, []);
+    groups.get(manifest.source).push({ name: ent.name, dir, manifest });
+  }
+  const results = [];
+  const failedSources = [];
+  for (const [source, members] of groups) {
+    let got;
+    try { got = await fetch(source); }
+    catch (e) { failedSources.push({ source, error: String(e?.message ?? e) }); continue; } // 单仓失败不中止整批
+    // 组内逐技能应用：单技能定位失败（上游不含该技能）只影响它自己，不拖垮整仓
+    for (const m of members) {
+      try { results.push({ name: m.name, ok: true, ...await applyFetched(m.name, m.dir, m.manifest, got, { backup, fs: fsImpl }) }); }
+      catch (e) { results.push({ name: m.name, ok: false, error: String(e?.message ?? e) }); }
+    }
+  }
+  return { results, failedSources };
 }

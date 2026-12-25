@@ -1030,6 +1030,59 @@ const CASES = [
     },
   },
   {
+    id: 'apply-all', title: 'applyUpdateAll：按来源仓库分组每仓一拉、单仓失败不中止整批、幂等、skip-modified 保留（GLOSSARY「批量应用更新」2026-12-25）',
+    async run(f) {
+      await withRoots(f);
+      const man = await core('manifest');
+      const up = await core('updates');
+      // 库夹具：alpha/beta/zeta/orphan 同源（github:o/r/skills）、gamma 异源（拉取失败）、eps 本地技能、delta 无 manifest
+      // alpha 上游内容前进（update）；beta 本地改过（skip-modified）；zeta commit 已最新（不写盘不备份）；orphan 上游不含（行级失败）
+      const dirs = {};
+      for (const [name, source, commit] of [['alpha', 'github:o/r/skills', 'c-old'], ['beta', 'github:o/r/skills', 'c-old'], ['zeta', 'github:o/r/skills', 'c-new'], ['orphan', 'github:o/r/skills', 'c-old'], ['gamma', 'github:o/x', 'c-old'], ['eps', 'unknown', null]]) {
+        dirs[name] = writeSkill(f.library, name);
+        man.writeSkillManifest(dirs[name], { source, commit, fs });
+      }
+      writeSkill(f.library, 'delta'); // 无 manifest → 不入选
+      // 本地改动：beta 的 SKILL.md 写 manifest 后再改 → skip-modified
+      fs.writeFileSync(path.join(dirs.beta, 'SKILL.md'), '---\nname: beta\ndescription: 本地改动\n---\n\n本地改过，升级须跳过。\n');
+      const betaOldBaseline = man.readManifest(dirs.beta).files['SKILL.md'];
+      const mkUp = (tag, entries) => { const d = path.join(f.base, 'up-' + tag); for (const [n, desc] of entries) writeSkill(d, n, desc); return d; };
+      const upR = mkUp('r', [['alpha', 'upstream 新版'], ['beta', 'verify 夹具技能'], ['zeta', 'verify 夹具技能']]); // 不含 orphan → 行级失败
+      const calls = [];
+      const fetch = async (source) => {
+        calls.push(source);
+        if (source === 'github:o/x') throw new Error('git fetch failed: error: RPC failed; curl 56');
+        return { commit: 'c-new', skillsDir: upR };
+      };
+      const bkSnap = [];
+      const out = await up.applyUpdateAll(f.roots, { fetch, backup: async (n) => { bkSnap.push(n); return 'bk-' + n; } });
+      eq(calls.slice().sort().join(','), 'github:o/r/skills,github:o/x', '同来源只拉一次；本地技能与无 manifest 技能不产生拉取');
+      eq(out.failedSources.length, 1, '失败仓库单独列出');
+      eq(out.failedSources[0].source, 'github:o/x', 'failedSources 记来源');
+      ok(out.failedSources[0].error.includes('RPC failed'), 'failedSources 带原文错');
+      lacks(out.results.map((r) => r.name), 'gamma', '失败来源的技能不进 results（仓级失败口径镜像 checkUpdateAll）');
+      const byName = (n) => out.results.find((r) => r.name === n);
+      ok(byName('alpha').ok && byName('alpha').updated.includes('SKILL.md'), '上游前进的技能落实写盘');
+      ok(fs.readFileSync(path.join(dirs.alpha, 'SKILL.md'), 'utf8').includes('upstream 新版'), 'alpha 盘上内容 = 上游新版');
+      ok(byName('beta').ok && byName('beta').updated.length === 0 && byName('beta').skipped.includes('SKILL.md'), '本地改动文件跳过不写');
+      ok(fs.readFileSync(path.join(dirs.beta, 'SKILL.md'), 'utf8').includes('本地改过'), 'beta 本地改动原样保留');
+      ok(byName('zeta').ok && byName('zeta').upToDate && byName('zeta').updated.length === 0, '已最新技能只比对不写盘');
+      ok(!byName('orphan').ok && byName('orphan').error.includes('上游不含技能'), '上游不含该技能 → 行级失败（不拖垮整仓）');
+      eq(bkSnap.slice().sort().join(','), 'alpha,beta', '备份只对非最新技能（zeta 不备份；orphan 定位失败在备份前）');
+      eq(man.readManifest(dirs.alpha).commit, 'c-new', 'alpha manifest 前进到新 commit');
+      eq(man.readManifest(dirs.beta).commit, 'c-new', 'beta manifest 也前进');
+      eq(man.readManifest(dirs.beta).files['SKILL.md'], betaOldBaseline, '跳过文件的 baseline 保留旧上游值（下轮仍可识别本地偏差）');
+      // 幂等：同一批再跑一次——已应用的技能全部 upToDate，不再写盘不再备份
+      const bkLen = bkSnap.length;
+      const out2 = await up.applyUpdateAll(f.roots, { fetch, backup: async (n) => { bkSnap.push(n); return 'bk-' + n; } });
+      eq(bkSnap.length, bkLen, '幂等：第二轮零备份');
+      ok(out2.results.find((r) => r.name === 'alpha').upToDate && out2.results.find((r) => r.name === 'alpha').updated.length === 0, '幂等：alpha 第二轮无写盘');
+      ok(out2.results.find((r) => r.name === 'beta').upToDate, '幂等：beta manifest 已前进 → 第二轮即最新');
+      ok(!out2.results.find((r) => r.name === 'orphan').ok, '幂等：orphan 仍行级失败（上游仍不含）');
+      eq(out2.failedSources.length, 1, '幂等：失败仓库口径不变');
+    },
+  },
+  {
     id: 'host-net', title: 'host 接线：updateCheckAll/cacheClear 注册、代理预检、缓存与超时档位装配（2026-11-17 加固 T4）',
     async run() {
       const hostSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager', 'index.js'), 'utf8');
@@ -1039,7 +1092,7 @@ const CASES = [
       const slice = (sig, len) => { const i = hostSrc.indexOf(sig); ok(i >= 0, `方法存在：${sig}`); return hostSrc.slice(i, i + len); };
       for (const [sig, len] of [
         ['async installApply(req)', 400], ['async updateCheck(req)', 400], ['async updateApply(req)', 400],
-        ['async updateCheckAll(req)', 400], ['install: async (name, pin)', 500],
+        ['async updateApplyAll(req)', 400], ['async updateCheckAll(req)', 400], ['install: async (name, pin)', 500],
       ]) ok(/_netGate\(\)/.test(slice(sig, len)), `${sig} 入口先 await this._netGate()`);
       // 3) 缓存装配：无 urlOverride 走 cacheDirFor 持久底；url 覆盖夹具仍 mkdtemp 隔离
       ok(hostSrc.includes('cacheDirFor'), 'fetch 路径用 cacheDirFor');
@@ -1049,6 +1102,7 @@ const CASES = [
       ok(slice('async installApply(req)', 700).includes('timeoutMs: 180000'), 'installApply 180s');
       ok(slice('async updateCheck(req)', 350).includes('120000'), 'updateCheck 120s（活体实测 2026-11-17：checkout blob 层经代理 >60s，60s 必红）');
       ok(slice('async updateApply(req)', 350).includes('180000'), 'updateApply 180s');
+      ok(slice('async updateApplyAll(req)', 450).includes('180000'), 'updateApplyAll 180s（与单技能 apply 同档，2026-12-25）');
       ok(slice('async updateCheckAll(req)', 900).includes('120000'), 'updateCheckAll 120s（同上口径）');
       ok(slice('install: async (name, pin)', 900).includes('timeoutMs: 180000'), 'importApply install 180s');
       // 5) failLog 装配 + cacheClear 删底
@@ -1063,6 +1117,10 @@ const CASES = [
       ok(/cancel\.onKill\(kill\)/.test(slice('async updateCheckAll(req)', 900)), '批量挂 kill 钩子：取消当场杀在飞 git');
       ok(/cancelled: cancel\.cancelled/.test(slice('async updateCheckAll(req)', 1200)), '协作标记透传 checkUpdateAll');
       ok(/kids\.add\(c\)[\s\S]{0,120}c\.kill\('SIGKILL'\)/.test(slice('async updateCheckAll(req)', 1200)), '取消后新 spawn 的子进程当场杀（防 fetchRepo 重试竞态）');
+      // 批量应用更新（GLOSSARY「批量应用更新」2026-12-25）接线
+      ok(/'updateApply', 'updateApplyAll', 'updateCheckAll'/.test(hostSrc.replace(/\s+/g, ' ')), 'REMOTE_METHODS 含 updateApplyAll（插 updateApply 后；updateCheckAll/cacheClear 邻接不变）');
+      ok(/gate\.run\('updateApplyAll', \{\},/.test(hostSrc), 'updateApplyAll 在闸门：默认 mutates（成功补发 `/` 菜单失效事件）、无 cancellable（GLOSSARY「取消长任务」裁定）');
+      ok(/updates\.applyUpdateAll\(roots/.test(hostSrc), 'updateApplyAll 走 updates.applyUpdateAll（host 侧无第二实现）');
     },
   },
   {
@@ -2803,10 +2861,10 @@ const CASES = [
       const KEYS = ['taskConnect', 'taskFetching', 'taskSlowRepo', 'taskImport', 'taskUpdateCheck', 'taskUpdateApply',
         'taskUninstall', 'taskMigrate', 'taskElapsed', 'taskBusyWith', 'taskDismiss',
         'taskOpInstall', 'taskOpImport', 'taskOpUninstall', 'taskOpMigrate', 'taskOpCheck', 'taskOpApply', 'opPartial',
-        'taskOpCheckAll', 'taskUpdateCheckAll',
-        'taskCancel', 'taskCancelled', 'taskCancelledDetail']; // 2026-11-17 加固 T5 + 2026-11-20 取消长任务：任务文案两本字典同 commit
+        'taskOpCheckAll', 'taskUpdateCheckAll', 'taskOpApplyAll', 'taskUpdateApplyAll',
+        'taskCancel', 'taskCancelled', 'taskCancelledDetail']; // 2026-11-17 加固 T5 + 2026-11-20 取消长任务 + 2026-12-25 批量应用更新：任务文案两本字典同 commit
       for (const k of KEYS) { ok(zh.includes(`${k}:`), `字典 zh 缺 ${k}`); ok(en.includes(`${k}:`), `字典 en 缺 ${k}`); } // Review Focus #4
-      for (const op of ['installApply', 'importApply', 'updateCheck', 'updateApply', 'updateCheckAll', 'uninstallSkill',
+      for (const op of ['installApply', 'importApply', 'updateCheck', 'updateApply', 'updateApplyAll', 'updateCheckAll', 'uninstallSkill',
         'migrateApply', 'migrateUndo', 'migrateAgentsApply', 'migrateAgentsUndo'])
         ok(body.includes(`${op}: {`), `SLOW_OPS 缺 ${op}`);
       ok(/^    const tasks = \{ seq: 0, running: null, last: null, subs: new Set\(\) \};$/m.test(body),
@@ -3045,8 +3103,31 @@ const CASES = [
       const gl = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'GLOSSARY.md'), 'utf8');
       for (const term of ['**上游缓存（Upstream Cache）**', '**批量检查更新（Batch Update Check）**', '**可重试失败（Retryable Failure）**', '**取消长任务（Cancel Long Operation）**'])
         ok(gl.includes(term), `GLOSSARY 收录「${term.slice(2, -4)}」词条（终审 St4：本分支新术语有锚）`);
-      ok(gl.includes('升级检查、批量检查更新与升级应用'), '长任务词条用 canonical「批量检查更新」（终审 St3：枚举与正式词条一致）');
+      ok(gl.includes('升级检查、批量检查更新、升级应用与批量应用更新'), '长任务词条枚举与正式词条一致（终审 St3 口径，2026-12-25 扩「批量应用更新」）');
       ok(gl.includes('不得用同步 spawn 占满事件循环'), '长任务词条钉住「异步 git 不占事件循环」口径（2026-11-19 用户报整机冻结教训）');
+    },
+  },
+  {
+    id: 'client-batch-apply', title: '库页签批量应用更新+清空上游缓存警示黄（GLOSSARY「批量应用更新」，用户 2026-12-25）',
+    async run() {
+      const file = path.resolve(import.meta.dirname, '..', 'plugin', 'skill-set-manager', 'client.js');
+      const src = fs.readFileSync(file, 'utf8');
+      const body = src.replace(/(^|[ \t])\/\/[^\n]*/gm, ''); // 注释里的历史说明不算在用逻辑
+      const zh = src.slice(src.indexOf('      zh: {'), src.indexOf('      en: {'));
+      const en = src.slice(src.indexOf('      en: {'), src.indexOf('    function Panel('));
+      for (const k of ['batchApplyUpd', 'applyUpResult', 'applyUpFailedSkills', 'applyUpFailedSrcs']) { // taskOpApplyAll/taskUpdateApplyAll 由 client-longop-progress KEYS 守
+        ok(zh.includes(`${k}:`), `字典 zh 缺 ${k}`);
+        ok(en.includes(`${k}:`), `字典 en 缺 ${k}`);
+      }
+      ok(/updateApplyAll: \{ T: 30000, label: 'taskOpApplyAll', stages: \[\['taskUpdateApplyAll', 0\], \['taskSlowRepo', 60000\]\] \}/.test(body), 'SLOW_OPS.updateApplyAll 条目（T=30s 两阶段，拉取主导与 updateCheckAll 同档）');
+      ok(/startLong\(ctx, 'updateApplyAll', null/.test(body), '批量应用钮走 startLong（单飞+进度条+跨界面存活；target=null 批量无单目标）');
+      ok(/last\?\.op === 'updateApplyAll'/.test(body), '批量应用结果从任务态补回（重开界面，同款终审 I2）');
+      ok(/const okNames = \(s\.value\?\.results \?\? \[\]\)\.filter\(\(r\) => r\.ok\)\.map\(\(r\) => r\.name\)/.test(body) && /if \(okNames\.length\) setUpRes\(\(m\) => \{ const nx = \{ \.\.\.m \}; for \(const n of okNames\) nx\[n\] = null; return nx; \}\);/.test(body), 'onDone 清成功技能 upRes（失败技能保留原检查结论）+ load() 刷新');
+      ok(/applyRes \? h\(React\.Fragment/.test(body), '结果横幅：汇总语态 + 仓级/行级失败明细');
+      ok(/className: 'ssm-p-icon-btn ssm-p-icon-warn', disabled: locked, title: iTitle\(t\('clearCache'\)\)/.test(body), '清空缓存钮挂警示黄类（谨慎但非破坏——红留给破坏性动作，用户 2026-12-25）');
+      ok(/\.ssm-p-icon-warn\{color:var\(--dsw-alias-state-warn-primary/.test(src), '.ssm-p-icon-warn 规则存在（官方 warn token，与 banner/tag warn 同族）');
+      const gl = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'GLOSSARY.md'), 'utf8');
+      ok(gl.includes('**批量应用更新（Batch Apply Updates）**'), 'GLOSSARY 收录「批量应用更新」词条（2026-12-25）');
     },
   },
   {

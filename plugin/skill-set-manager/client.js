@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
         upToDate: '已是最新', upActions: '差异', skipNote: '本地改动的文件已跳过', noContentDiff: '内容已一致', claimNoCommit: '来源为认领，未记 commit',
         uninstallGo: '卸载', confirmUn: '确认卸载？（先备份→从所有集移除→各项目回收托管条目）',
         installTitle: '从 GitHub 安装', installSpecPh: '仓库规格 owner/repo[@ref][/subpath]', installGo: '安装', overwriteChk: '覆盖同名（先备份）',
-        batchCheckUpd: '批量检查更新', clearCache: '清空上游缓存', // 2026-11-17 加固 T5（GLOSSARY「批量检查更新」「上游缓存」）
+        batchCheckUpd: '批量检查更新', batchApplyUpd: '批量应用更新', applyUpResult: '批量应用更新完成：已更新 {n} 个技能 · 跳过 {m} 个本地改动文件', applyUpFailedSkills: '失败 {k} 个技能', applyUpFailedSrcs: '{j} 个来源仓库应用失败（其余照常）', clearCache: '清空上游缓存', // 2026-11-17 加固 T5（GLOSSARY「批量检查更新」「上游缓存」）；批量应用更新 2026-12-25（GLOSSARY 同名条）
         migrateTitle: '旧通用区迁移（~/.dsh/skills，一次性）', migratePreview: '预览迁移', migrateApply: '执行迁移', migrateUndo: '回滚迁移',
         migrateMoves: '将移动', migrateKeep: '保留不搬',
         migrateReasonExists: '库同名', migrateReasonLink: '外部链接', migrateReasonManifest: '他人记账', migrateReasonResident: '已是常驻链接',
@@ -72,7 +72,7 @@ window.__ModuleLoader__.load({
         taskUninstall: '正在卸载并回收托管条目…', taskMigrate: '正在迁移存量条目…',
         taskElapsed: '已等待 {n}s', taskBusyWith: '正在{n}，请先等它跑完', taskDismiss: '清除',
         taskOpInstall: '安装', taskOpImport: '导入', taskOpUninstall: '卸载', taskOpMigrate: '迁移', taskOpCheck: '检查更新', taskOpApply: '应用更新',
-        taskOpCheckAll: '批量检查更新', taskUpdateCheckAll: '检查更新中', checkUpdFailed: '{n} 个来源仓库检查失败（其余照常）', retryFailedSrcs: '重试失败仓库', // 2026-11-17 加固 T5
+        taskOpCheckAll: '批量检查更新', taskUpdateCheckAll: '检查更新中', taskOpApplyAll: '批量应用更新', taskUpdateApplyAll: '应用更新中', checkUpdFailed: '{n} 个来源仓库检查失败（其余照常）', retryFailedSrcs: '重试失败仓库', // 2026-11-17 加固 T5；批量应用更新 2026-12-25
         taskCancel: '取消', taskCancelled: '已取消', taskCancelledDetail: '已取消：{n} 个来源仓库未检查', // 2026-11-20 取消长任务（GLOSSARY「取消长任务」）
         opPartial: '部分完成：{n} 装入 · {m} 未装（逐条结果见「运维」页签）',
         // 面板美化（spec 2026-11-06）：新结构文案键（Task 2/3/4 消费）
@@ -111,7 +111,7 @@ window.__ModuleLoader__.load({
         upToDate: 'Up to date', upActions: 'Diff', skipNote: 'locally modified files skipped', noContentDiff: 'contents already match', claimNoCommit: 'source claimed without a recorded commit',
         uninstallGo: 'Uninstall', confirmUn: 'Uninstall? (backup → remove from all sets → reclaim managed entries per project)',
         installTitle: 'Install from GitHub', installSpecPh: 'repo spec owner/repo[@ref][/subpath]', installGo: 'Install', overwriteChk: 'overwrite same name (backup first)',
-        batchCheckUpd: 'Batch check updates', clearCache: 'Clear upstream cache', // hardening T5 (GLOSSARY Batch Update Check / Upstream Cache)
+        batchCheckUpd: 'Batch check updates', batchApplyUpd: 'Batch apply updates', applyUpResult: 'Batch apply done: {n} skill(s) updated · {m} locally-modified file(s) skipped', applyUpFailedSkills: '{k} skill(s) failed', applyUpFailedSrcs: '{j} source repo(s) failed to apply (others applied)', clearCache: 'Clear upstream cache', // hardening T5 (GLOSSARY Batch Update Check / Upstream Cache); batch apply 2026-12-25
         migrateTitle: 'Migrate legacy shared area (~/.dsh/skills, one-time)', migratePreview: 'Preview', migrateApply: 'Apply', migrateUndo: 'Undo migration',
         migrateMoves: 'Will move', migrateKeep: 'Kept',
         migrateReasonExists: 'name clash', migrateReasonLink: 'external link', migrateReasonManifest: 'other tool', migrateReasonResident: 'already resident',
@@ -152,7 +152,7 @@ window.__ModuleLoader__.load({
         taskUninstall: 'Uninstalling and reclaiming managed entries…', taskMigrate: 'Migrating legacy entries…',
         taskElapsed: 'Waiting {n}s', taskBusyWith: '{n} in progress — wait for it to finish', taskDismiss: 'Dismiss',
         taskOpInstall: 'Install', taskOpImport: 'Import', taskOpUninstall: 'Uninstall', taskOpMigrate: 'Migrate', taskOpCheck: 'Update check', taskOpApply: 'Apply update',
-        taskOpCheckAll: 'Batch check updates', taskUpdateCheckAll: 'Checking updates', checkUpdFailed: '{n} source repo(s) failed to check (others checked)', retryFailedSrcs: 'Retry failed repos', // hardening T5
+        taskOpCheckAll: 'Batch check updates', taskUpdateCheckAll: 'Checking updates', taskOpApplyAll: 'Batch apply updates', taskUpdateApplyAll: 'Applying updates', checkUpdFailed: '{n} source repo(s) failed to check (others checked)', retryFailedSrcs: 'Retry failed repos', // hardening T5; batch apply 2026-12-25
         taskCancel: 'Cancel', taskCancelled: 'Cancelled', taskCancelledDetail: 'Cancelled: {n} source repo(s) not checked', // 2026-11-20 Cancel Long Operation (GLOSSARY)
         opPartial: 'Partially done: {n} installed · {m} skipped (per-skill results are in the Ops tab)',
         // panel beautify (spec 2026-11-06): keys for the new structure (consumed by Tasks 2-4)
@@ -207,6 +207,7 @@ window.__ModuleLoader__.load({
       importApply: { T: 25000, label: 'taskOpImport', stages: [['taskImport', 0], ['taskSlowRepo', 60000]] },
       updateCheck: { T: 15000, label: 'taskOpCheck', stages: [['taskUpdateCheck', 0]] },
       updateApply: { T: 20000, label: 'taskOpApply', stages: [['taskUpdateApply', 0]] },
+      updateApplyAll: { T: 30000, label: 'taskOpApplyAll', stages: [['taskUpdateApplyAll', 0], ['taskSlowRepo', 60000]] }, // 批量 = 每仓一拉 + 逐技能写盘；拉取主导，与 updateCheckAll 同档（2026-12-25）
       updateCheckAll: { T: 30000, label: 'taskOpCheckAll', stages: [['taskUpdateCheckAll', 0], ['taskSlowRepo', 60000]] }, // 批量 = 每仓一拉，常态比逐技能重拉快一个量级（2026-11-17 加固 T5）
       uninstallSkill: { T: 6000, label: 'taskOpUninstall', stages: [['taskUninstall', 0]] },
       migrateApply: { T: 6000, label: 'taskOpMigrate', stages: [['taskMigrate', 0]] },
@@ -1146,6 +1147,7 @@ window.__ModuleLoader__.load({
       const [backupsOf, setBackupsOf] = React.useState(null); // {name, list}
       const [upRes, setUpRes] = React.useState({}); // name -> checkUpdate result
       const [chkFail, setChkFail] = React.useState(null); // 批量检查失败 {failed:[{source,error}], errors:[行级文案]}（2026-11-17 加固 T5）
+      const [applyRes, setApplyRes] = React.useState(null); // 批量应用结果 {results:[{name,ok,updated,skipped,backup,error}], failedSources:[{source,error}]}（GLOSSARY「批量应用更新」2026-12-25）
       const [spec, setSpec] = React.useState('');
       const [overwrite, setOverwrite] = React.useState(false);
       const [mig, setMig] = React.useState(null); // {preview, applied}
@@ -1181,6 +1183,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const last = tasks.last;
         if (last?.op === 'updateCheckAll') { if ((last.status === 'ok' || last.status === 'cancelled') && last.result) mergeChkAll(last.result, last.args?.sources ?? null); return; } // 取消的部分结论也补回（2026-11-20）
+        if (last?.op === 'updateApplyAll') { if (last.status === 'ok' && last.result) setApplyRes(last.result); return; } // 批量应用结果重开补回（同款终审 I2 口径，2026-12-25）
         if (last?.op !== 'updateCheck' || last.status !== 'ok' || !last.result) return;
         setUpRes((m) => (m[last.target] ? m : { ...m, [last.target]: last.result }));
       }, [tasks.last]);
@@ -1245,9 +1248,17 @@ window.__ModuleLoader__.load({
         tab === 'library' ? h(React.Fragment, null,
           h('div', { className: 'ssm-p-row' }, // 过滤框换同款 .ssm-p-search（spec §6.5）；宽度归 flex-basis 管，不再 inline maxWidth
             h('input', { className: 'ssm-p-search', placeholder: t('filterPh'), value: filter, 'aria-label': t('filterPh'), onChange: (e) => setFilter(e.target.value) }),
-            // 批量检查更新（GLOSSARY「批量检查更新」）：每仓一拉长任务；清空上游缓存 = 纯本地 IO 普通 call（加固 T5）
+            // 批量检查更新（GLOSSARY「批量检查更新」）：每仓一拉长任务；批量应用更新（GLOSSARY「批量应用更新」2026-12-25）：host 全量扫描分组应用，不必先检查、幂等；清空上游缓存 = 纯本地 IO 普通 call（加固 T5）
             h('button', { className: 'ssm-s-btn', disabled: locked, title: busyTitle, onClick: () => startLong(ctx, 'updateCheckAll', t('batchCheckUpd'), {}, { onDone: (s) => { if (s.ok) mergeChkAll(s.value); } }) }, t('batchCheckUpd')),
-            h('button', { className: 'ssm-p-icon-btn', disabled: locked, title: iTitle(t('clearCache')), 'aria-label': t('clearCache'), onClick: () => run('cacheClear', async () => { await call(ctx, 'cacheClear', {}); }) }, h(Icon, { n: 'trash' }))),
+            h('button', { className: 'ssm-s-btn', disabled: locked, title: busyTitle, onClick: () => startLong(ctx, 'updateApplyAll', null, {}, { onDone: (s) => {
+              if (!s.ok) return; // 失败由 TaskStrip 染红并报原因（与单技能 apply 同口径）
+              setApplyRes(s.value);
+              const okNames = (s.value?.results ?? []).filter((r) => r.ok).map((r) => r.name); // 成功技能清检查结论：行内「应用更新」钮与 diff 横幅随之消失
+              if (okNames.length) setUpRes((m) => { const nx = { ...m }; for (const n of okNames) nx[n] = null; return nx; });
+              load();
+            } }) }, t('batchApplyUpd')),
+            // 警示黄（用户 2026-12-25）：删缓存「谨慎但非破坏」——红留给破坏性动作（解绑/卸载/删除），warn 家族同源
+            h('button', { className: 'ssm-p-icon-btn ssm-p-icon-warn', disabled: locked, title: iTitle(t('clearCache')), 'aria-label': t('clearCache'), onClick: () => run('cacheClear', async () => { await call(ctx, 'cacheClear', {}); }) }, h(Icon, { n: 'trash' }))),
           // P3 翻译入口（设计 §6.1：默认关出网，手动批量）+ agents 存量迁移向导（§6.6，Task 5 RPC）
           // 翻译行同迁新语态（评审 2026-11-07：库页签内容属本任务，禁「半迁移裂缝」）：
           // 按钮走 .ssm-s-btn（.ssm-p-row>button 的特异性坑已由 .ssm-p-row>.ssm-s-btn 抬回规则接住）、
@@ -1315,6 +1326,22 @@ window.__ModuleLoader__.load({
               chkFail.failed.length ? h('button', { className: 'ssm-p-banner-cta', disabled: locked, title: busyTitle, onClick: () => startLong(ctx, 'updateCheckAll', t('retryFailedSrcs'), { sources: chkFail.failed.map((x) => x.source) }, { onDone: (s) => { if (s.ok) mergeChkAll(s.value, chkFail.failed.map((x) => x.source)); } }) }, t('retryFailedSrcs')) : null),
             ...chkFail.failed.map((x) => h('div', { key: x.source, className: 'ssm-p-desc', title: x.error }, `${x.source}: ${x.error}`)),
             ...chkFail.errors.map((x) => h('div', { key: x, className: 'ssm-p-desc' }, x))) : null,
+          // 批量应用结果横幅（GLOSSARY「批量应用更新」2026-12-25）：汇总语态 + 仓级/行级失败明细逐行（镜像 chkFail 结构）
+          applyRes ? h(React.Fragment, null,
+            (() => {
+              const rs = applyRes.results ?? [];
+              const k = rs.filter((r) => !r.ok).length;
+              const j = (applyRes.failedSources ?? []).length;
+              const n = rs.filter((r) => r.ok && (r.updated ?? []).length).length;
+              const m = rs.reduce((a, r) => a + (r.ok ? (r.skipped ?? []).length : 0), 0);
+              return h('div', { className: `ssm-p-banner ${k + j ? 'ssm-p-banner-warn' : 'ssm-p-banner-ok'}` },
+                h(Icon, { n: k + j ? 'alert' : 'check' }),
+                t('applyUpResult').replace('{n}', String(n)).replace('{m}', String(m)),
+                k ? ` · ${t('applyUpFailedSkills').replace('{k}', String(k))}` : null);
+            })(),
+            (applyRes.failedSources ?? []).length ? h('div', { className: 'ssm-p-desc' }, t('applyUpFailedSrcs').replace('{j}', String(applyRes.failedSources.length))) : null,
+            ...(applyRes.failedSources ?? []).map((x) => h('div', { key: x.source, className: 'ssm-p-desc', title: x.error }, `${x.source}: ${x.error}`)),
+            ...(applyRes.results ?? []).filter((r) => !r.ok).map((r) => h('div', { key: r.name, className: 'ssm-p-desc', title: r.error }, `${r.name}: ${r.error}`))) : null,
           // 空态（§6.5 同款 .ssm-p-empty + 图标）：库为空=引导去安装；有过滤词无命中=没有匹配
           lib === null ? h('div', { className: 'ssm-p-empty' }, h(Icon, { n: 'refresh' }), t('sLoading'))
             : rows.length === 0 ? h('div', { className: 'ssm-p-empty' }, h(Icon, { n: filter.trim() ? 'search' : 'box' }), filter.trim() ? t('emptySearch') : t('sEmptyLib')) : null,
@@ -1585,6 +1612,7 @@ window.__ModuleLoader__.load({
 .ssm-p-icon-btn:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary) 12%,transparent);color:var(--dsw-alias-label-primary)}
 .ssm-p-icon-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .ssm-p-icon-danger{color:var(--dsw-alias-state-error-primary,#e5484d)}
+.ssm-p-icon-warn{color:var(--dsw-alias-state-warn-primary,#f5a623)} /* 「谨慎但非破坏」操作（清空上游缓存）用 warn 色；红留给破坏性动作（解绑/卸载/删除）——用户 2026-12-25 */
 .ssm-p-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;padding:7px 10px;border-radius:10px;border:1px solid}
 .ssm-p-banner-warn{color:var(--dsw-alias-state-warn-primary,#f5a623);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f5a623) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#f5a623) 40%,transparent)}
 .ssm-p-banner-error{color:var(--dsw-alias-state-error-primary,#e5484d);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 12%,transparent);border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary,#e5484d) 40%,transparent)}

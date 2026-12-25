@@ -81,7 +81,7 @@ export function apply(ctx, config) {
   const REMOTE_METHODS = [
     'state', 'panelSnapshot', 'listSets', 'saveSet', 'deleteSet', 'renameSet', 'copySet', 'setResident', 'saveAsFromEffective', 'exportSet', 'importSets', 'importPreview', 'importApply', 'bind', 'switchSet', 'undoSwitch', 'startOverride', 'endOverride', 'libraryList',
     // P1a：技能生命周期 + 诊断 + 解绑
-    'installApply', 'updateCheck', 'updateApply', 'updateCheckAll', 'cacheClear', 'uninstallSkill', 'backupsList', 'backupRestore',
+    'installApply', 'updateCheck', 'updateApply', 'updateApplyAll', 'updateCheckAll', 'cacheClear', 'uninstallSkill', 'backupsList', 'backupRestore',
     'diagnoseRun', 'reclaimDeadLinks', 'rebuildManaged', 'claimForeign', 'migratePreview', 'migrateApply', 'migrateUndo', 'migrateAgentsPreview', 'migrateAgentsApply', 'migrateAgentsUndo', 'unbind', 'claimSource', 'longStatus', 'longCancel',
     // P3：翻译数据面
     'translatePending', 'translateRun', 'translateModels',
@@ -486,6 +486,18 @@ export function apply(ctx, config) {
         await this._netGate();
         const tmps = [];
         try { return await updates.applyUpdate(roots, req.name, { fetch: this._fetchFor(tmps, req.url ?? null, 180000), backup: async (n) => bk.snapshot(roots, n) }); }
+        finally { for (const t of tmps) { try { fs.rmSync(t, { recursive: true, force: true }); } catch {} } }
+      });
+    }
+
+    /** 批量应用更新（GLOSSARY「批量应用更新」，2026-12-25）：按来源仓库分组每仓一拉、
+     *  逐技能应用；单仓失败不中止整批（failedSources 单列）。不取消——写盘中途没有
+     *  安全的中止点（GLOSSARY「取消长任务」裁定）。gate 默认 mutates：成功补发 `/` 菜单失效事件。 */
+    async updateApplyAll(req) {
+      return await gate.run('updateApplyAll', {}, async () => {
+        await this._netGate();
+        const tmps = [];
+        try { return await updates.applyUpdateAll(roots, { fetch: this._fetchFor(tmps, req.url ?? null, 180000), backup: async (n) => bk.snapshot(roots, n) }); }
         finally { for (const t of tmps) { try { fs.rmSync(t, { recursive: true, force: true }); } catch {} } }
       });
     }
